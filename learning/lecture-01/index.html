@@ -1,0 +1,388 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ELEC5660 第一讲 · 自主飞行</title><style>html{color-scheme:light}body{margin:0;color:#203444;background:#f2f5f5;font:16px/1.65 -apple-system,BlinkMacSystemFont,'Segoe UI','Microsoft YaHei',sans-serif}main{max-width:1120px;margin:auto;background:white;padding:clamp(16px,4.8vw,66px)}h1{font-size:clamp(25px,3vw,40px);line-height:1.25;color:#12394a}h2{margin-top:2.5em;padding-top:1.2em;border-top:2px solid #bdd6d9;color:#105768}a{color:#056678;text-underline-offset:3px}img{display:block;max-width:100%;height:auto;margin:12px auto}table{border-collapse:collapse;width:100%;font-size:0.95em}td,th{padding:10px 12px;vertical-align:top;text-align:left;border-bottom:1px solid #d2dddd}th{background:#e6f2f1}tr:nth-child(even) td{background:#f9fbfb}pre{background:#eaf1f2;padding:15px;overflow-x:auto}.pager{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.pager button, .pager select{font:inherit;border:1px solid #8aa9aa;background:white;color:#164750;padding:5px 12px;border-radius:5px}.slide{max-height:69vh;max-width:100%;object-fit:contain}.canvas{background:#e9f1f1;border-radius:6px;padding:10px 14px;margin:1.5em 0}.canvas h2{margin:.25em 0;border:0;padding:0;font-size:1.2em}.scroll{overflow-x:auto}table{min-width:590px}code{overflow-wrap:anywhere}</style><main><h1 id="第一讲--一架四旋翼如何实现自主飞行">第一讲 ·
+一架四旋翼如何实现自主飞行</h1>
+<p>HKUST ELEC5660 · Shaojie Shen · 2026 年 2 月 3 日 · 74 页</p>
+<p><a href="../../course_notes/L1_spring_2026.pdf">打开第一讲原课件</a>
+｜ <a
+href="https://github.com/HKUST-Aerial-Robotics/HKUST-ELEC5660-Introduction-to-Aerial-Robotics/tree/2026">课程仓库</a></p>
+<p><strong>先翻第 22、45、65 页。</strong> 第 22
+页解释为什么姿态能改变运动方向。第 45
+页把机体与传感器、估计器、规划器接成闭环。第 65
+页告诉你，第一个工程项目从哪一块开始搭。下文页码均指 2026 春季版。原 PDF
+中的演示保留了静态画面，有些是黑帧；下文按页列出能对应到的公开演示。</p>
+<div class="canvas"><h2>原课件逐页浏览</h2><div class="pager"><button id="prev" type="button">上一页</button><select id="pg" aria-label="跳至课件页"><option value="1">第 1 页</option><option value="2">第 2 页</option><option value="3">第 3 页</option><option value="4">第 4 页</option><option value="5">第 5 页</option><option value="6">第 6 页</option><option value="7">第 7 页</option><option value="8">第 8 页</option><option value="9">第 9 页</option><option value="10">第 10 页</option><option value="11">第 11 页</option><option value="12">第 12 页</option><option value="13">第 13 页</option><option value="14">第 14 页</option><option value="15">第 15 页</option><option value="16">第 16 页</option><option value="17">第 17 页</option><option value="18">第 18 页</option><option value="19">第 19 页</option><option value="20">第 20 页</option><option value="21">第 21 页</option><option value="22">第 22 页</option><option value="23">第 23 页</option><option value="24">第 24 页</option><option value="25">第 25 页</option><option value="26">第 26 页</option><option value="27">第 27 页</option><option value="28">第 28 页</option><option value="29">第 29 页</option><option value="30">第 30 页</option><option value="31">第 31 页</option><option value="32">第 32 页</option><option value="33">第 33 页</option><option value="34">第 34 页</option><option value="35">第 35 页</option><option value="36">第 36 页</option><option value="37">第 37 页</option><option value="38">第 38 页</option><option value="39">第 39 页</option><option value="40">第 40 页</option><option value="41">第 41 页</option><option value="42">第 42 页</option><option value="43">第 43 页</option><option value="44">第 44 页</option><option value="45">第 45 页</option><option value="46">第 46 页</option><option value="47">第 47 页</option><option value="48">第 48 页</option><option value="49">第 49 页</option><option value="50">第 50 页</option><option value="51">第 51 页</option><option value="52">第 52 页</option><option value="53">第 53 页</option><option value="54">第 54 页</option><option value="55">第 55 页</option><option value="56">第 56 页</option><option value="57">第 57 页</option><option value="58">第 58 页</option><option value="59">第 59 页</option><option value="60">第 60 页</option><option value="61">第 61 页</option><option value="62">第 62 页</option><option value="63">第 63 页</option><option value="64">第 64 页</option><option value="65">第 65 页</option><option value="66">第 66 页</option><option value="67">第 67 页</option><option value="68">第 68 页</option><option value="69">第 69 页</option><option value="70">第 70 页</option><option value="71">第 71 页</option><option value="72">第 72 页</option><option value="73">第 73 页</option><option value="74">第 74 页</option></select><button id="next" type="button">下一页</button><a href="../../course_notes/L1_spring_2026.pdf">原版 PDF</a></div><img class="slide" id="slide" src="slides/01.jpg" alt="第 1 页"></div><h2 id="按页读原课件">按页读原课件</h2>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>页码</th>
+<th>内容</th>
+<th>看图时抓什么</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><a href="../../course_notes/L1_spring_2026.pdf#page=1">1–9</a></td>
+<td>课程目标、考核、参考书、编程环境</td>
+<td>课程终点是能在室内自主飞行的系统。期中占 20%，三个项目依次占
+30%、20%、30%。仿真从 Python 入手，后面进入 ROS 与 C++。</td>
+</tr>
+<tr class="even">
+<td><a
+href="../../course_notes/L1_spring_2026.pdf#page=10">10–19</a></td>
+<td>飞行平台的选择</td>
+<td>对照固定翼、直升机和多旋翼，分别看垂直起降能力、续航及机械复杂度。第
+17 页用多旋翼的发展解释微型传感器和机载计算为什么重要。</td>
+</tr>
+<tr class="odd">
+<td><a
+href="../../course_notes/L1_spring_2026.pdf#page=20">20–24</a></td>
+<td>旋翼、转动、平移与位置的各阶导数</td>
+<td>第 21 页看差动推力如何产生力矩；第 22
+页看机体一倾，总推力在水平方向就有分量。第 24
+页沿着位置、速度、加速度、jerk、snap
+往下读，思考执行一条位置轨迹对姿态变化提出了什么要求。</td>
+</tr>
+<tr class="even">
+<td><a
+href="../../course_notes/L1_spring_2026.pdf#page=25">25–34</a></td>
+<td>传感器、定位和导航</td>
+<td>将“我在哪里”和“前面能不能走”分开看。GPS
+航点能提供目的地，近处障碍仍要靠环境感知。第 31–32
+页是激光与视觉导航案例，第 34 页标出了真机硬件。</td>
+</tr>
+<tr class="odd">
+<td><a
+href="../../course_notes/L1_spring_2026.pdf#page=35">35–44</a></td>
+<td>探索、动捕与敏捷飞行</td>
+<td>第 36–37 页看未知环境中由谁决定下一个观测位置。第 39
+页引入动捕，给控制实验提供外部位姿。用这个条件理解后面的抗风、竞速、载荷、接球和隧道案例。</td>
+</tr>
+<tr class="even">
+<td><a href="../../course_notes/L1_spring_2026.pdf#page=45">45</a></td>
+<td>全系统框图</td>
+<td>从相机出发沿箭头读一次：估计器回答“机体怎样运动”，地图描述“障碍在哪里”，规划器决定“从哪里过”，轨迹生成与控制负责“何时到、怎样飞到”。飞行会改变下一帧观测。</td>
+</tr>
+<tr class="odd">
+<td><a
+href="../../course_notes/L1_spring_2026.pdf#page=46">46–53</a></td>
+<td>搜救、巡检、重建、农业与配送</td>
+<td>巡检要覆盖待检表面，重建要拿到有用视角，吊挂配送还要考虑载荷运动。相同的飞行平台会因为任务不同而需要不同的轨迹目标。</td>
+</tr>
+<tr class="even">
+<td><a
+href="../../course_notes/L1_spring_2026.pdf#page=54">54–61</a></td>
+<td>单目与 IMU、双鱼眼、集群</td>
+<td>第 55 页看单机如何利用连续图像和 IMU 估计自身运动。第 59
+页问“其他飞机相对我在哪里”，第 60
+页再问“多架飞机怎样同时通过障碍”。</td>
+</tr>
+<tr class="odd">
+<td><a
+href="../../course_notes/L1_spring_2026.pdf#page=62">62–66</a></td>
+<td>课程路线与 Project 1</td>
+<td>在定位已知的条件下，先让飞机跟踪给定轨迹，再从航点生成轨迹，最后加入障碍和路径搜索。</td>
+</tr>
+<tr class="even">
+<td><a
+href="../../course_notes/L1_spring_2026.pdf#page=67">67–69</a></td>
+<td>Project 2 的两种视觉定位</td>
+<td>标签地图提供已知三维点，图像提供对应像素，PnP
+解位姿。双目视觉里程计则跨帧跟踪自然特征，用它们估计相机运动。</td>
+</tr>
+<tr class="odd">
+<td><a
+href="../../course_notes/L1_spring_2026.pdf#page=70">70–73</a></td>
+<td>Project 3 的融合与真机集成</td>
+<td>看惯性预测、视觉更新和最终飞行。第一阶段用 IMU
+和标签位姿，第二阶段再融合关键帧视觉里程计，最后脱离外部动捕。</td>
+</tr>
+<tr class="even">
+<td><a href="../../course_notes/L1_spring_2026.pdf#page=74">74</a></td>
+<td>第二讲预告</td>
+<td>刚体变换、旋转表示、刚体速度与四旋翼动力学将在下一讲展开。</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="把第-22-页的两根箭头跑出来">把第 22 页的两根箭头跑出来</h2>
+<p><strong>为什么四旋翼一低头就能向前飞，同时还可能掉高？</strong>
+看总推力向量。设机体沿一个竖直平面倾斜 θ，本例取前进为 x 正向、上方为 z
+正向。在课程模型中，水平加速度为 (F/m) sin θ，竖直加速度为 (F/m) cos θ −
+g。倾斜创造了水平分量，也减小了同一推力的竖直分量。</p>
+<p>我用课程的 <a
+href="../../assignments/proj1phase1/sim/dynamics.py">quad_eom
+动力学</a>、<a href="../../assignments/proj1phase1/sim/model.py">500 g
+模型</a> 和 <a href="../../assignments/proj1phase1/sim/simulator.py">RK4
+积分器</a> 运行了以下三组条件。初始高度 1
+m、初速和角速度为零，姿态在起点设定，总力矩和外扰为零，仿真步长 0.002
+s，共 1 s。这是配合本讲编写的开环算例。</p>
+<p><img src="thrust-demo.png"
+alt="原动力学数值积分得到的水平位移与高度曲线" /></p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>初始姿态和推力</th>
+<th style="text-align: right;">水平加速度</th>
+<th style="text-align: right;">垂直加速度</th>
+<th style="text-align: right;">1 秒后水平位移</th>
+<th style="text-align: right;">1 秒后高度</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>水平，F = mg = 4.905 N</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0 m</td>
+<td style="text-align: right;">1.000 m</td>
+</tr>
+<tr class="even">
+<td>倾斜 20°，F = mg</td>
+<td style="text-align: right;">3.355 m/s²</td>
+<td style="text-align: right;">−0.592 m/s²</td>
+<td style="text-align: right;">1.678 m</td>
+<td style="text-align: right;">0.704 m</td>
+</tr>
+<tr class="odd">
+<td>倾斜 20°，F = mg / cos 20° = 5.220 N</td>
+<td style="text-align: right;">3.571 m/s²</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1.785 m</td>
+<td style="text-align: right;">1.000 m</td>
+</tr>
+</tbody>
+</table></div>
+<p>原模型中重力加速度取 9.81
+m/s²。第三行增大总推力，让竖直分量恰好等于重力，于是保持高度并继续加速。图中它与水平悬停的高度曲线重合。计算脚本也对数值结果与恒加速度解析解做了核对。</p>
+<p><a href="thrust_demo.py">本讲演示脚本</a> ｜ <a
+href="trajectory.csv">完整采样数据 CSV</a></p>
+<p>本地复现，在仓库根目录运行（Python 3.10+、NumPy）：</p>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pip install numpy</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> learning/lecture-01/thrust_demo.py</span></code></pre></div>
+<p><strong>官方 Project 1 展示的是闭环跟踪效果。</strong> 原作业 <a
+href="../../assignments/proj1phase1/sim/controller.py">controller.py</a>
+把反馈律留给学生；模板直接执行控制更新会在返回 F、M 时触发
+<code>NameError: name 'F' is not defined</code>。本讲算例直接给动力学指定推力和力矩，不需要补完作业。看下图时可留意期望轨迹与实际轨迹之间的误差。</p>
+<p><img src="../../fig/p1p1.gif"
+alt="课程仓库发布的 Project 1 Phase 1 跟踪效果" /></p>
+<h2 id="对着第-45-页读三个项目的源码">对着第 45 页读三个项目的源码</h2>
+<p>例如给一架室内飞机两个航点。<strong>只有航点时</strong>，Project 1
+需要给路径加上时间，得到每一时刻的期望位置、速度和加速度，再根据状态误差算推力和力矩。<strong>撤掉动捕时</strong>，控制器需要另一条途径获得状态。Project
+2 从图像提取位姿或帧间运动，Project 3 将这些观测与 IMU
+预测融合，把估计结果送回控制环。这个例子能解释授课顺序为什么从控制讲起，最后才集成视觉与估计。</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>课件</th>
+<th>原代码或实验入口</th>
+<th>课程仓库发布的效果</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>65–66，跟踪给定轨迹</td>
+<td><a href="../../assignments/proj1phase1/sim/controller.py">控制器</a>
+· <a
+href="../../assignments/proj1phase1/sim/trajectories.py">悬停、螺旋、分段轨迹</a>
+· <a href="../../assignments/proj1phase1/README.md">作业说明</a></td>
+<td><a href="../../fig/p1p1.gif">轨迹跟踪 GIF</a></td>
+</tr>
+<tr class="even">
+<td>65–66，从航点生成平滑轨迹</td>
+<td><a
+href="../../assignments/proj1phase2/sim/trajectory_generator.py">轨迹生成器</a>
+· <a href="../../assignments/proj1phase2/README.md">作业说明</a></td>
+<td><a href="../../fig/p1p2.gif">轨迹生成与跟踪 GIF</a></td>
+</tr>
+<tr class="odd">
+<td>65–66，在障碍间找路</td>
+<td><a href="../../assignments/proj1phase3/sim/path_planning.py">A*
+路径搜索</a> · <a
+href="../../assignments/proj1phase3/README.md">作业说明</a></td>
+<td><a href="../../fig/p1p3.gif">规划与避障 GIF</a></td>
+</tr>
+<tr class="even">
+<td>65，真机与动捕</td>
+<td><a href="../../lab/lab1/lab1.pdf">Lab 1 组装与手动飞行</a> · <a
+href="../../lab/lab2/lab2.pdf">Lab 2 动捕飞行</a></td>
+<td><a href="../../fig/IMG_6944.jpg">真机照片</a> · <a
+href="../../fig/lab2.gif">动捕飞行 GIF</a></td>
+</tr>
+<tr class="odd">
+<td>67–68，标签定位</td>
+<td><a
+href="../../assignments/proj2phase1/catkin_ws/src/tag_detector/src/pnp.hpp">PnP
+函数</a> · <a
+href="../../assignments/proj2phase1/README.md">作业说明</a></td>
+<td><a href="../../fig/pnp.gif">PnP 定位 GIF</a></td>
+</tr>
+<tr class="even">
+<td>67、69，双目视觉里程计</td>
+<td><a
+href="../../assignments/proj2phase2/catkin_ws/src/stereo_vo/stereo_vo_estimator/src/estimator.cpp">视觉估计器</a>
+· <a href="../../assignments/proj2phase2/README.md">作业说明</a></td>
+<td><a href="../../fig/stereo_vo.gif">双目 VO GIF</a></td>
+</tr>
+<tr class="odd">
+<td>70–71，IMU + 标签位姿</td>
+<td><a
+href="../../assignments/proj3phase1/catkin_ws/src/ekf/src/ekf_node.cpp">EKF
+节点</a> · <a
+href="../../assignments/proj3phase1/README.md">作业说明</a></td>
+<td><a href="../../fig/p3p1.gif">EKF 融合 GIF</a></td>
+</tr>
+<tr class="even">
+<td>70–71，融合 IMU、标签位姿与关键帧 VO</td>
+<td><a
+href="../../assignments/proj3phase2/catkin_ws/src/aug_ekf/src/ekf_model.cpp">增广状态模型</a>
+· <a
+href="../../assignments/proj3phase2/catkin_ws/src/aug_ekf/src/ekf_filter.cpp">滤波器</a>
+· <a href="../../assignments/proj3phase2/README.md">作业说明</a></td>
+<td><a href="../../fig/p3p2.gif">增广 EKF GIF</a></td>
+</tr>
+<tr class="odd">
+<td>70、72–73，完整系统</td>
+<td><a href="../../lab/lab3/Lab3.pdf">Lab 3 实验说明</a></td>
+<td><a href="../../fig/p3p3.gif">脱离外部动捕的飞行 GIF</a></td>
+</tr>
+<tr class="even">
+<td>可选仿真环境</td>
+<td><a href="../../lab/simulator/README.md">Isaac Sim 与 ROS
+接口说明</a> · <a href="../../assignments/README.md">环境配置</a></td>
+<td><a href="../../fig/sim_demo.gif">仿真 GIF</a></td>
+</tr>
+</tbody>
+</table></div>
+<p>Project 3 第一阶段的传感器组合按第 70
+页和该阶段作业说明核对。仓库首页汇总表将这一项概括为 IMU
+与视觉里程计，读实现时以具体作业为准。此处的作业文件包含留给学生补全的函数。表中的项目
+GIF 均为课程组发布的效果。</p>
+<h2 id="课件里的研究演示">课件里的研究演示</h2>
+<p>课件里可识别的研究工作整理如下。链接是同一项工作的论文、作者公开演示或项目仓库。第
+48 页保留了候选项目的标记。第 28–30、35、46、49–51、57、61
+页等未能核实原视频的页面，可在原 PDF 查看其留存画面。</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>页</th>
+<th>观看重点</th>
+<th>对应材料</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>31</td>
+<td>Fast-Planner 在未知障碍间滚动生成可飞轨迹</td>
+<td><a
+href="https://github.com/HKUST-Aerial-Robotics/Fast-Planner">代码与作者视频</a></td>
+</tr>
+<tr class="even">
+<td>32</td>
+<td>RAPTOR 将飞行时能观察到的信息纳入重规划</td>
+<td><a href="https://www.youtube.com/watch?v=6wrh4G1-cQ4">演示</a> · <a
+href="https://arxiv.org/abs/2007.03465">论文</a></td>
+</tr>
+<tr class="odd">
+<td>36</td>
+<td>FUEL 找到已知空间与未知空间交界处的探索目标，再生成飞行轨迹</td>
+<td><a href="https://www.bilibili.com/video/BV1yf4y1P7Vj">B 站演示</a> ·
+<a href="https://github.com/HKUST-Aerial-Robotics/FUEL">代码</a></td>
+</tr>
+<tr class="even">
+<td>37</td>
+<td>FALCON 使用覆盖路径引导探索</td>
+<td><a href="https://www.bilibili.com/video/BV1TM4m1C7yi">B 站演示</a> ·
+<a href="https://github.com/HKUST-Aerial-Robotics/FALCON">代码</a></td>
+</tr>
+<tr class="odd">
+<td>40</td>
+<td>Neural-Fly 在不同风况下跟踪轨迹</td>
+<td><a href="https://aerospacerobotics.caltech.edu/videos">Caltech
+演示集</a> · <a
+href="https://authors.library.caltech.edu/records/q3grb-3vz72">论文</a></td>
+</tr>
+<tr class="even">
+<td>41</td>
+<td>Song 等在竞速任务中比较最优控制和强化学习</td>
+<td><a href="https://www.youtube.com/watch?v=HGULBBAo5lA">演示</a> · <a
+href="https://arxiv.org/abs/2310.10943">论文</a></td>
+</tr>
+<tr class="odd">
+<td>42</td>
+<td>吊挂负载松弛与张紧时的运动和冲击</td>
+<td><a
+href="https://sites.google.com/view/suspended-payload/">项目页与视频</a>
+· <a
+href="https://github.com/HKUST-Aerial-Robotics/IMPACTOR">IMPACTOR</a></td>
+</tr>
+<tr class="even">
+<td>43</td>
+<td>课程展示的空中接球实验</td>
+<td><a href="https://arxiv.org/abs/2302.04387">研究论文</a></td>
+</tr>
+<tr class="odd">
+<td>44</td>
+<td>FINT 在狭窄隧道里的自主飞行</td>
+<td><a href="https://www.youtube.com/watch?v=S20QSIypYgY">作者演示</a> ·
+<a
+href="https://github.com/HKUST-Aerial-Robotics/FINT">代码与数据入口</a></td>
+</tr>
+<tr class="even">
+<td>47</td>
+<td>FC-Planner 为复杂结构安排覆盖视点与飞行路线</td>
+<td><a href="https://www.youtube.com/watch?v=U-X4OddXI88">演示</a> · <a
+href="https://github.com/HKUST-Aerial-Robotics/FC-Planner">代码</a></td>
+</tr>
+<tr class="odd">
+<td>48</td>
+<td>建筑外表面的自主扫描。课件仅列作者、期刊与投稿年份，FlyCo
+与这些信息匹配，原片未核实</td>
+<td><a
+href="https://chen-albert-feng.github.io/AlbertFeng.github.io/">作者成果页</a>
+· <a href="https://github.com/FC-Family/FlyCo">相关项目 FlyCo</a></td>
+</tr>
+<tr class="even">
+<td>52</td>
+<td>AD-Planner 在飞行过程中处理吊挂配送</td>
+<td><a href="https://www.youtube.com/watch?v=gx-OYG38vjs">演示</a> · <a
+href="https://lbnx03.ust.hk/ir/Record/1783.1-173603">港科大论文记录</a></td>
+</tr>
+<tr class="odd">
+<td>54–55</td>
+<td>单相机与 IMU 支撑自主导航</td>
+<td><a href="https://www.youtube.com/watch?v=2zE84HqT0es">演示</a> · <a
+href="https://researchportal.hkust.edu.hk/en/publications/autonomous-aerial-navigation-using-monocular-visual-inertial-fusi/">港科大论文记录</a></td>
+</tr>
+<tr class="even">
+<td>56</td>
+<td>双鱼眼提供全向视觉覆盖</td>
+<td><a href="https://www.youtube.com/watch?v=ivstn8nDrkg">演示</a> · <a
+href="https://researchportal.hkust.edu.hk/en/publications/dual-fisheye-omnidirectional-stereo/">港科大论文记录</a></td>
+</tr>
+<tr class="odd">
+<td>59</td>
+<td>Omni-swarm 融合视觉、惯性与 UWB，估计机群状态</td>
+<td><a
+href="https://github.com/HKUST-Aerial-Robotics/Omni-swarm">Omni-swarm
+代码</a></td>
+</tr>
+<tr class="even">
+<td>60</td>
+<td>多架微型飞行器在自然环境中协同导航</td>
+<td><a
+href="https://github.com/ZJU-FAST-Lab/EGO-Planner-v2">论文配套代码
+EGO-Planner-v2</a></td>
+</tr>
+</tbody>
+</table></div>
+<p>第 7 页三本选读书可按需取用：<a
+href="https://www.cds.caltech.edu/~murray/mlswiki/index.php/First_edition">Murray、Li、Sastry
+的刚体运动与机器人学教材</a> · <a
+href="https://mitpress.mit.edu/9780262201629/probabilistic-robotics/">Thrun
+等的 Probabilistic Robotics</a> · <a
+href="https://szeliski.org/Book/">Szeliski 的 Computer Vision</a>。</p>
+<p>本讲依据 <a
+href="https://github.com/HKUST-Aerial-Robotics/HKUST-ELEC5660-Introduction-to-Aerial-Robotics/tree/18b04a789aaeb14d78d60c36b71258eaa18ff859">2026
+春季版上游快照</a>。原课件、作业与仓库动图由 HKUST Aerial Robotics Group
+提供，<a
+href="../../LICENSE">仓库许可证</a>。中文导读、开环演示与数值结果为本次学习整理。</p>
+</main><script>const page=document.querySelector('#pg'), prev=document.querySelector('#prev'), next=document.querySelector('#next'),slide=document.querySelector('#slide');function show(n){n=Math.max(1,Math.min(74,Number(n)));page.value=String(n);slide.src='slides/'+String(n).padStart(2,'0')+'.jpg';slide.alt='原课件第 '+n+' 页';if(nativeMode)refreshNative();prev.disabled=n===1;next.disabled=n===74;}prev.onclick=()=>show(Number(page.value)-1);next.onclick=()=>show(Number(page.value)+1);page.onchange=()=>show(page.value);document.querySelectorAll('a[href*=".pdf#page="]').forEach(a=>{a.addEventListener('click',event=>{event.preventDefault();show(a.getAttribute('href').split('=')[1]);document.querySelector('.canvas').scrollIntoView({block:'start'});});});const nativePdf=document.createElement('iframe');nativePdf.title='原课件';nativePdf.style.cssText='width:100%;height:65vh;border:0';let nativeMode=false;function refreshNative(){nativePdf.src='../../course_notes/L1_spring_2026.pdf#page='+page.value;}function useNative(){if(nativeMode)return;nativeMode=true;slide.hidden=true;slide.style.display='none';slide.after(nativePdf);refreshNative();}slide.addEventListener('error',useNative);if(slide.complete && slide.naturalWidth===0)useNative();show(1);</script></html>
