@@ -69,90 +69,102 @@ void Estimator::readIntrinsicParameter(const vector<string> &calib_file)
   }
 }
 
-bool Estimator::inputImage(ros::Time time_stamp, const cv::Mat &_img, const cv::Mat &_img1)
+bool Estimator::inputImage(ros::Time stamp, const cv::Mat &left, const cv::Mat &right)
 {
-
-  if (fail_cnt > 20)
-  {
-    reset();
-  }
-  std::cout << "receive new image===========================" << std::endl;
-
-  Estimator::frame cur_frame;
-  cur_frame.frame_time = time_stamp;
-  cur_frame.img = _img;
-
-  // cv::imshow("img", _img);
-  // cv::waitKey(1);
-
-  vector<cv::Point2f> left_pts_2d, right_pts_2d;
-  vector<cv::Point3f> key_pts_3d;
-
+  if (left.empty() || right.empty()) return false;
+  if (fail_cnt > 20) reset();
+  frame cur;
+  cur.frame_time=stamp;
+  cur.img=left.clone();
+  cur.w_R_c=prev_frame.w_R_c;
+  cur.w_t_c=prev_frame.w_t_c;
+  vector<cv::Point3f> landmarks;
+  vector<cv::Point2f> tracked;
   c_R_k.setIdentity();
   c_t_k.setZero();
-
-  if (init_finish)
-  {
-    // To do: match features between the key frame and the current left image
-
-    // To do: undistort the points of the left image and compute relative motion with the key frame.
-
+  if (init_finish) {
+    if (!trackFeatureBetweenFrames(key_frame,left,landmarks,tracked)) { ++fail_cnt; return false; }
+    tracked=undistortedPts(tracked,m_camera[0]);
+    if (!estimateTBetweenFrames(landmarks,tracked,c_R_k,c_t_k)) { ++fail_cnt; return false; }
+    cur.w_R_c=key_frame.w_R_c*c_R_k.transpose();
+    cur.w_t_c=key_frame.w_t_c-cur.w_R_c*c_t_k;
   }
-
-  // To do: extract new features for the current frame.
-
-  // To do: compute the camera pose of the current frame.
-
-  // To do: undistort the 2d points of the current frame and generate the corresponding 3d points.
-
-  // Change key frame
-  if (c_t_k.norm() > TRANSLATION_THRESHOLD || acos(Quaterniond(c_R_k).w()) * 2.0 > ROTATION_THRESHOLD || key_pts_3d.size() < FEATURE_THRESHOLD || !init_finish)
-  {
-    key_frame = cur_frame;
-    ROS_INFO("Change key frame to current frame.");
+  vector<cv::Point2f> lp,rp;
+  extractNewFeatures(left,lp);
+  if (trackFeatureLeftRight(left,right,lp,rp)) {
+    cur.uv=lp;
+    generate3dPoints(undistortedPts(lp,m_camera[0]),undistortedPts(rp,m_camera[1]),cur.xyz,cur.uv);
   }
-
-  prev_frame = cur_frame;
-
-  updateLatestStates(cur_frame);
-
-  init_finish = true;
-
+  if (!init_finish && cur.xyz.size()<6) { ++fail_cnt; return false; }
+  if (!init_finish) key_frame=cur;
+  updateLatestStates(cur);
+  const double rot=Eigen::AngleAxisd(c_R_k).angle();
+  if (cur.xyz.size()>=6 && (c_t_k.norm()>TRANSLATION_THRESHOLD || rot>ROTATION_THRESHOLD || landmarks.size()<FEATURE_THRESHOLD))
+    key_frame=cur;
+  prev_frame=cur;
+  fail_cnt=0;
+  init_finish=true;
   return true;
 }
 
-bool Estimator::trackFeatureBetweenFrames(const Estimator::frame &keyframe, const cv::Mat &cur_img,
-                                          vector<cv::Point3f> &key_pts_3d,
-                                          vector<cv::Point2f> &cur_pts_2d)
+static vector<uchar> flowPairs(const cv::Mat &a,const cv::Mat &b,
+                                const vector<cv::Point2f>& src,vector<cv::Point2f>& dst)
 {
+  vector<uchar> valid;
+  if (src.empty()) return valid;
+  vector<float> err;
+  cv::calcOpticalFlowPyrLK(a,b,src,dst,valid,err);
+  vector<cv::Point2f> back;
+  vector<uchar> good;
+  if (FLOW_BACK) cv::calcOpticalFlowPyrLK(b,a,dst,back,good,err);
+  for (size_t i=0; i<src.size(); ++i)
+    valid[i]=valid[i] && dst[i].x>=1 && dst[i].x<b.cols-1 && dst[i].y>=1 && dst[i].y<b.rows-1 &&
+             (!FLOW_BACK || (good[i] && cv::norm(src[i]-back[i])<1.));
+  return valid;
+}
 
-  // To do: track features between the key frame and the current frame to obtain corresponding 2D, 3D points.
+bool Estimator::trackFeatureBetweenFrames(const frame &key,const cv::Mat &img,
+                                          vector<cv::Point3f>& xyz,vector<cv::Point2f>& uv)
+{
+  xyz=key.xyz;
+  auto valid=flowPairs(key.img,img,key.uv,uv);
+  reduceVector(xyz,valid);
+  reduceVector(uv,valid);
+  return uv.size()>=6;
+}
 
+bool Estimator::estimateTBetweenFrames(vector<cv::Point3f>& xyz,vector<cv::Point2f>& uv,
+                                        Matrix3d& R,Vector3d& t)
+{
+  if (xyz.size()<6) return false;
+  cv::Mat rv,tv,indices,rot;
+  if (!cv::solvePnPRansac(xyz,uv,cv::Mat::eye(3,3,CV_64F),cv::noArray(),rv,tv,false,150,
+                          0.008,0.99,indices,cv::SOLVEPNP_EPNP) || indices.total()<6) return false;
+  vector<cv::Point3f> x;
+  vector<cv::Point2f> u;
+  for (int j=0;j<indices.rows;++j) {
+    int idx=indices.at<int>(j);
+    x.push_back(xyz[idx]); u.push_back(uv[idx]);
+  }
+  cv::solvePnP(x,u,cv::Mat::eye(3,3,CV_64F),cv::noArray(),rv,tv,true,cv::SOLVEPNP_ITERATIVE);
+  cv::Rodrigues(rv,rot);
+  cv::cv2eigen(rot,R); cv::cv2eigen(tv,t);
+  xyz.swap(x); uv.swap(u);
   return true;
 }
 
-bool Estimator::estimateTBetweenFrames(vector<cv::Point3f> &key_pts_3d,
-                                       vector<cv::Point2f> &cur_pts_2d, Matrix3d &R, Vector3d &t)
+void Estimator::extractNewFeatures(const cv::Mat& img,vector<cv::Point2f>& uv)
 {
-
-  // To do: calculate relative pose between the key frame and the current frame using the matched 2d-3d points
-
-  return true;
+  cv::goodFeaturesToTrack(img,uv,MAX_CNT,0.01,MIN_DIST);
 }
 
-void Estimator::extractNewFeatures(const cv::Mat &img, vector<cv::Point2f> &uv)
+bool Estimator::trackFeatureLeftRight(const cv::Mat& left,const cv::Mat& right,
+                                      vector<cv::Point2f>& lp,vector<cv::Point2f>& rp)
 {
-
-  //To do: extract the new 2d features of img and store them in uv.
-}
-
-bool Estimator::trackFeatureLeftRight(const cv::Mat &_img, const cv::Mat &_img1,
-                                      vector<cv::Point2f> &left_pts, vector<cv::Point2f> &right_pts)
-{
-
-  // To do: track features left to right frame and obtain corresponding 2D points.
-
-  return true;
+  auto valid=flowPairs(left,right,lp,rp);
+  reduceVector(lp,valid);
+  reduceVector(rp,valid);
+  return !lp.empty();
 }
 
 void Estimator::generate3dPoints(const vector<cv::Point2f> &left_pts,
@@ -176,7 +188,9 @@ void Estimator::generate3dPoints(const vector<cv::Point2f> &left_pts,
     Vector3d pt3;
     triangulatePoint(P1, P2, pl, pr, pt3);
 
-    if (pt3[2] > 0)
+    Eigen::Vector3d pr3=P2.leftCols<3>()*pt3+P2.col(3);
+    if (pt3.allFinite() && pt3.z()>0.1 && pt3.z()<100 && pr3.z()>0 &&
+        (pt3.head<2>()/pt3.z()-pl).norm()<0.008 && (pr3.head<2>()/pr3.z()-pr).norm()<0.008)
     {
       cur_pts_3d.push_back(cv::Point3f(pt3[0], pt3[1], pt3[2]));
       status.push_back(1);
@@ -219,10 +233,16 @@ void Estimator::reduceVector(vector<Derived> &v, vector<uchar> status)
 void Estimator::updateLatestStates(frame &latest_frame)
 {
 
-  // To do: update the latest_time, latest_pointcloud, latest_P, latest_Q, latest_rel_P and latest_rel_Q.
-  // latest_P and latest_Q should be the pose of the body (IMU) in the world frame.
-  // latest_rel_P and latest_rel_Q should be the relative pose of the current body frame relative to the body frame of the key frame.
-  // latest_pointcloud should be in the current camera frame.
+  latest_time=latest_frame.frame_time;
+  rel_key_time=key_frame.frame_time;
+  Matrix3d Rwb=latest_frame.w_R_c*ric[0].transpose();
+  Matrix3d Rwk=key_frame.w_R_c*ric[0].transpose();
+  latest_Q=Quaterniond(Rwb);
+  latest_P=latest_frame.w_t_c-Rwb*tic[0];
+  Vector3d key_pos=key_frame.w_t_c-Rwk*tic[0];
+  latest_rel_P=Rwk.transpose()*(latest_P-key_pos);
+  latest_rel_Q=Quaterniond(Rwk.transpose()*Rwb);
+  latest_pointcloud=latest_frame.xyz;
 }
 
 void Estimator::triangulatePoint(Eigen::Matrix<double, 3, 4> &Pose0, Eigen::Matrix<double, 3, 4> &Pose1,

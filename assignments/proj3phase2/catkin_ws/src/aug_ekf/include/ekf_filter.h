@@ -34,6 +34,8 @@ struct AugState {
                                   //  7: x18:20 ~ keyframe phi theta psi """
 
   Mat(21, 21) covariance;         // covariance of the state
+  Vec6 held;                       // IMU input held after this event
+  ros::Time active_key;             // keyframe actually cloned at this event
   Vec6 ut;                        // input or measurement of the state
 };
 
@@ -42,8 +44,8 @@ private:
   /* ============================== EKF base ============================== */
 
   deque<AugState> aug_state_hist_;  // the queue storing the necessary state history in chronological order
-  unsigned int latest_idx[4];       //the index of the latest state of the 4 type in the queue
-  Vec6 current_imu_ut;
+
+
 
   /* ---------- parameter ---------- */
   Mat12x12        Qt_;         // imu

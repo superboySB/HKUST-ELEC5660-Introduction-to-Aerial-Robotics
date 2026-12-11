@@ -2,7 +2,7 @@
 
 ## HKUST ELEC5660: Introduction to Aerial Robotics
 
-**中文自学入口（learn-sb）** · [第一讲 Notebook：从四桨推力到闭环轨迹跟踪](learning/lecture-01/lecture-01.ipynb) · [第二讲 Notebook：刚体运动与四旋翼动力学](learning/lecture-02/lecture-02.ipynb) · [学习目录](learning/README.md)
+**中文自学入口（learn-sb）** · [第一讲 Notebook：从四桨推力到闭环轨迹跟踪](learning/lecture-01/lecture-01.ipynb) · [第二讲 Notebook：刚体运动与四旋翼动力学](learning/lecture-02/lecture-02.ipynb) · [第三至十讲及作业](learning/README.md)
 
 ELEC5660 is an HKUST PG course which gives a comprehensive introduction to aerial robots. The goal of this course is to expose students to relevant mathematical foundations and algorithms and train them to develop real-time software modules for aerial robotic systems. Topics to be covered include rigid-body dynamics, system modeling, control, trajectory planning, sensor fusion, and vision-based state estimation. Students will complete a series of projects that combine into an aerial robot that is capable of vision-based autonomous indoor navigation.
 

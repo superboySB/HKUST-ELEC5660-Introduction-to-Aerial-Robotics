@@ -68,6 +68,8 @@ def build_path(map_name: str, rng: np.random.Generator | None = None) -> np.ndar
 
 def build_generator_from_map(map_points: np.ndarray, method: str = "jerk") -> TrajectoryGenerator:
     path = build_path_from_map(map_points)
+    if len(path) == 1:
+        path = np.repeat(path, 2, axis=0)  # A valid zero-length route remains a constant trajectory.
     return TrajectoryGenerator(path, method=method)
 
 

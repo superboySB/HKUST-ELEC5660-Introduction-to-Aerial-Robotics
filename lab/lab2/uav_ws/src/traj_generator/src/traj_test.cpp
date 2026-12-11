@@ -49,6 +49,7 @@ bool is_traj= 0;
 double hover_yaw = 0.0;
 
 bool follow_yaw = false;
+bool use_learning_route = false;
 double mean_speed = 1.0;
 double last_yaw_cmd = 0.0;
 
@@ -516,54 +517,65 @@ void trigger_callback( const geometry_msgs::PoseStamped::ConstPtr& trigger_msg )
         geometry_msgs::Pose pose_temp;
 
 
-        pose_temp.position.x = uav_state(0) + 1.0;
-        pose_temp.position.y = uav_state(1) + 1.0;
-        pose_temp.position.z = uav_state(2) - 0.3;
+        if (use_learning_route) {
+            // Local one-metre square at the trigger height, returning to the starting point.
+            const double offsets[][2] = {{1,0},{1,1},{0,1},{0,0}};
+            for (const auto& offset : offsets) {
+                pose_temp.position.x = uav_state(0) + offset[0];
+                pose_temp.position.y = uav_state(1) + offset[1];
+                pose_temp.position.z = uav_state(2);
+                pa.poses.push_back(pose_temp);
+            }
+        } else {
+            pose_temp.position.x = uav_state(0) + 1.0;
+            pose_temp.position.y = uav_state(1) + 1.0;
+            pose_temp.position.z = uav_state(2) - 0.3;
 
-        pa.poses.push_back(pose_temp);
+            pa.poses.push_back(pose_temp);
 
-        pose_temp.position.x = uav_state(0) + 0.0;
-        pose_temp.position.y = uav_state(1) + 2.0;
-        pose_temp.position.z = uav_state(2) + 0.0;
-        // pose_temp.yaw = uav_state(9) + M_PI/2;
-        pa.poses.push_back(pose_temp);
+            pose_temp.position.x = uav_state(0) + 0.0;
+            pose_temp.position.y = uav_state(1) + 2.0;
+            pose_temp.position.z = uav_state(2) + 0.0;
+            // pose_temp.yaw = uav_state(9) + M_PI/2;
+            pa.poses.push_back(pose_temp);
 
-        pose_temp.position.x = uav_state(0) - 1.0;
-        pose_temp.position.y = uav_state(1) + 1.0;
-        pose_temp.position.z = uav_state(2) + 0.0;
+            pose_temp.position.x = uav_state(0) - 1.0;
+            pose_temp.position.y = uav_state(1) + 1.0;
+            pose_temp.position.z = uav_state(2) + 0.0;
 
-        pa.poses.push_back(pose_temp);
+            pa.poses.push_back(pose_temp);
 
-        pose_temp.position.x = uav_state(0) + 0.0;
-        pose_temp.position.y = uav_state(1) + 0.0;
-        pose_temp.position.z = uav_state(2) + 0.0;
-        // pose_temp.yaw = uav_state(9) + M_PI/2;
-        pa.poses.push_back(pose_temp);
+            pose_temp.position.x = uav_state(0) + 0.0;
+            pose_temp.position.y = uav_state(1) + 0.0;
+            pose_temp.position.z = uav_state(2) + 0.0;
+            // pose_temp.yaw = uav_state(9) + M_PI/2;
+            pa.poses.push_back(pose_temp);
 
-        pose_temp.position.x = uav_state(0) + 1.0;
-        pose_temp.position.y = uav_state(1) - 1.0;
-        pose_temp.position.z = uav_state(2) + 0.0;
-        // pose_temp.yaw = uav_state(9) + M_PI/2;
-        pa.poses.push_back(pose_temp);
+            pose_temp.position.x = uav_state(0) + 1.0;
+            pose_temp.position.y = uav_state(1) - 1.0;
+            pose_temp.position.z = uav_state(2) + 0.0;
+            // pose_temp.yaw = uav_state(9) + M_PI/2;
+            pa.poses.push_back(pose_temp);
 
-        pose_temp.position.x = uav_state(0) + 0.0;
-        pose_temp.position.y = uav_state(1) - 2.0;
-        pose_temp.position.z = uav_state(2) + 0.0;
-        // pose_temp.yaw = uav_state(9) + M_PI/2;
-        pa.poses.push_back(pose_temp);
+            pose_temp.position.x = uav_state(0) + 0.0;
+            pose_temp.position.y = uav_state(1) - 2.0;
+            pose_temp.position.z = uav_state(2) + 0.0;
+            // pose_temp.yaw = uav_state(9) + M_PI/2;
+            pa.poses.push_back(pose_temp);
 
-        pose_temp.position.x = uav_state(0) - 1.0;
-        pose_temp.position.y = uav_state(1) - 1.0;
-        pose_temp.position.z = uav_state(2) + 0.0;
-        // pose_temp.yaw = uav_state(9) + M_PI/2;
-        pa.poses.push_back(pose_temp);
+            pose_temp.position.x = uav_state(0) - 1.0;
+            pose_temp.position.y = uav_state(1) - 1.0;
+            pose_temp.position.z = uav_state(2) + 0.0;
+            // pose_temp.yaw = uav_state(9) + M_PI/2;
+            pa.poses.push_back(pose_temp);
 
-        pose_temp.position.x = uav_state(0) + 0.0;
-        pose_temp.position.y = uav_state(1) + 0.0;
-        pose_temp.position.z = uav_state(2) + 0.0;
-        // pose_temp.yaw = uav_state(9) + M_PI/2;
-        pa.poses.push_back(pose_temp);
+            pose_temp.position.x = uav_state(0) + 0.0;
+            pose_temp.position.y = uav_state(1) + 0.0;
+            pose_temp.position.z = uav_state(2) + 0.0;
+            // pose_temp.yaw = uav_state(9) + M_PI/2;
+            pa.poses.push_back(pose_temp);
 
+        }
         end_pos.x() = pose_temp.position.x;
         end_pos.y() = pose_temp.position.y;
         end_pos.z() = pose_temp.position.z;
@@ -611,6 +623,7 @@ int main(int argc, char *argv[]){
 	ros::NodeHandle nh("~");
 
     nh.param("follow_yaw", follow_yaw, false);
+    nh.param("use_learning_route", use_learning_route, false);
     nh.param("mean_speed", mean_speed, 1.0);
 
     //uav_waypoints_sub = nh.subscribe("/position_cmd_arrays", 10,uav_waypoints_call_back);

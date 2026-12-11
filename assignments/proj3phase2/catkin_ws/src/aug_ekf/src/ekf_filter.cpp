@@ -1,4 +1,6 @@
 #include <ekf_filter.h>
+#include "rigid_ekf.hpp"
+#include <algorithm>
 
 namespace ekf_imu_vision {
 EKFImuVision::EKFImuVision(/* args */) {}
@@ -13,36 +15,32 @@ void EKFImuVision::init(ros::NodeHandle& nh) {
   Rt1_.setZero();
   Rt2_.setZero();
 
-  // addition and removel of augmented state
-
-  // TODO
-  // set M_a_ and M_r_
-  // M_a_ should add the copied keyframe pose to the 15-state EKF state.
-  // M_r_ should remove the copied keyframe pose when a new keyframe is selected.
+  M_r_.setIdentity();
   M_a_.setZero();
-  M_r_.setZero();
+  M_a_.topRows<15>().setIdentity();
+  M_a_.bottomRows<6>().leftCols<6>().setIdentity();
 
   for (int i = 0; i < 3; i++) {
     /* process noise */
-    node_.param("aug_ekf/ng", Qt_(i, i), -1.0);
-    node_.param("aug_ekf/na", Qt_(i + 3, i + 3), -1.0);
-    node_.param("aug_ekf/nbg", Qt_(i + 6, i + 6), -1.0);
-    node_.param("aug_ekf/nba", Qt_(i + 9, i + 9), -1.0);
-    node_.param("aug_ekf/pnp_p", Rt1_(i, i), -1.0);
-    node_.param("aug_ekf/pnp_q", Rt1_(i + 3, i + 3), -1.0);
-    node_.param("aug_ekf/vo_pos", Rt2_(i, i), -1.0);
-    node_.param("aug_ekf/vo_rot", Rt2_(i + 3, i + 3), -1.0);
+    node_.param("aug_ekf/ng", Qt_(i, i), 0.01);
+    node_.param("aug_ekf/na", Qt_(i + 3, i + 3), 0.01);
+    node_.param("aug_ekf/nbg", Qt_(i + 6, i + 6), 0.01);
+    node_.param("aug_ekf/nba", Qt_(i + 9, i + 9), 0.01);
+    node_.param("aug_ekf/pnp_p", Rt1_(i, i), 0.01);
+    node_.param("aug_ekf/pnp_q", Rt1_(i + 3, i + 3), 0.01);
+    node_.param("aug_ekf/vo_pos", Rt2_(i, i), 0.01);
+    node_.param("aug_ekf/vo_rot", Rt2_(i + 3, i + 3), 0.01);
   }
 
   init_ = false;
-  current_imu_ut.setZero();
+
   path_.poses.clear();
 
-  for (int i = 0; i < 4; i++) latest_idx[i] = 0;
+
 
   /* ---------- subscribe and publish ---------- */
   imu_sub_ =
-      node_.subscribe<sensor_msgs::Imu>("/dji_sdk_1/dji_sdk/imu", 100, &EKFImuVision::imuCallback, this);
+      node_.subscribe<sensor_msgs::Imu>("imu", 100, &EKFImuVision::imuCallback, this);
   pnp_sub_ = node_.subscribe<nav_msgs::Odometry>("tag_odom", 10, &EKFImuVision::PnPCallback, this);
   // opti_tf_sub_ = node_.subscribe<geometry_msgs::PointStamped>("opti_tf_odom", 10,
   // &EKFImuVision::opticalCallback, this);
@@ -56,131 +54,120 @@ void EKFImuVision::init(ros::NodeHandle& nh) {
   ROS_INFO("Start ekf.");
 }
 
+static Vec6 readPose(const geometry_msgs::Pose& p) {
+  Vec6 z;
+  Eigen::Quaterniond q(p.orientation.w,p.orientation.x,p.orientation.y,p.orientation.z);
+  z.head<3>()=Vec3(p.position.x,p.position.y,p.position.z);
+  z.tail<3>()=navigation::angles(q.normalized().toRotationMatrix());
+  return z;
+}
+static AugState makeEvent(int type,ros::Time t) {
+  AugState e;
+  e.type=type;e.time_stamp=t;e.mean.setZero();e.covariance.setZero();
+  e.ut.setZero();e.held.setZero();e.key_frame_time_stamp=ros::Time(0);e.active_key=ros::Time(0);
+  return e;
+}
 void EKFImuVision::PnPCallback(const nav_msgs::OdometryConstPtr& msg) {
-  // TODO
-  // construct a new state using the absolute measurement from marker PnP and insert the new state into the queue
-
-  AugState new_state;
-  new_state.time_stamp = msg->header.stamp;
-  new_state.key_frame_time_stamp = ros::Time(0);
-  new_state.type = pnp;
-  new_state.mean.setZero();
-  new_state.covariance.setZero();
-  new_state.ut.setZero();
-
-  if (!processNewState(new_state, false)) {
-    return;
-  }
+  AugState e=makeEvent(pnp,msg->header.stamp);
+  e.ut=readPose(msg->pose.pose);
+  if(e.ut.allFinite())processNewState(e,false);
 }
-
+void EKFImuVision::imuCallback(const sensor_msgs::ImuConstPtr& msg) {
+  AugState e=makeEvent(imu,msg->header.stamp);
+  auto a=msg->linear_acceleration;auto w=msg->angular_velocity;
+  e.ut<<w.x,w.y,w.z,a.x,a.y,a.z;
+  if(e.ut.allFinite())processNewState(e,false);
+}
 void EKFImuVision::stereoVOCallback(const stereo_vo::relative_poseConstPtr& msg) {
-  // TODO
-  // label the previous keyframe
-  // construct a new state using the relative measurement from VO and insert the new state into the queue
-
-  AugState new_state;
-  new_state.time_stamp = msg->header.stamp;
-  new_state.key_frame_time_stamp = msg->key_stamp;
-  new_state.type = vo;
-  new_state.mean.setZero();
-  new_state.covariance.setZero();
-  new_state.ut.setZero();
-
-  if (!processNewState(new_state, false)) {
-    return;
+  if(msg->key_stamp.isZero() || msg->key_stamp>=msg->header.stamp)return;
+  AugState e=makeEvent(vo,msg->header.stamp);
+  e.key_frame_time_stamp=msg->key_stamp;e.ut=readPose(msg->relative_pose);
+  if(e.ut.allFinite())processNewState(e,true);
+}
+void EKFImuVision::predictIMU(AugState& cur,AugState& prev,Vec6 held) {
+  cur.mean=prev.mean;cur.covariance=prev.covariance;cur.held=held;cur.active_key=prev.active_key;
+  navigation::propagate(cur.mean,cur.covariance,held,(cur.time_stamp-prev.time_stamp).toSec(),Qt_);
+}
+void EKFImuVision::updatePnP(AugState& cur,AugState&) {
+  Mat6x21 H=Mat6x21::Identity();
+  navigation::correct(cur.mean,cur.covariance,cur.ut-cur.mean.head<6>(),H,Rt1_);
+}
+void EKFImuVision::updateVO(AugState& cur,AugState&) {
+  if(cur.key_frame_time_stamp!=cur.active_key)return;
+  auto H=jacobiG2x(cur.mean,Vec6::Zero());
+  navigation::correct(cur.mean,cur.covariance,cur.ut-modelG2(cur.mean,Vec6::Zero()),H,Rt2_);
+}
+void EKFImuVision::changeAugmentedState(AugState& cur) {
+  Eigen::MatrixXd J=M_a_*M_r_;
+  cur.mean=(J*cur.mean).eval();
+  cur.covariance=(J*cur.covariance*J.transpose()).eval();
+  cur.active_key=cur.time_stamp;
+}
+static bool beforeEvent(const AugState& a,const AugState& b){
+  return a.time_stamp<b.time_stamp || (a.time_stamp==b.time_stamp && a.type<b.type);
+}
+deque<AugState>::iterator EKFImuVision::insertNewState(AugState& e) {
+  auto it=std::lower_bound(aug_state_hist_.begin(),aug_state_hist_.end(),e,beforeEvent);
+  return aug_state_hist_.insert(it,e);
+}
+bool EKFImuVision::processNewState(AugState& e,bool with_key) {
+  auto& hist=aug_state_hist_;
+  if(init_ && (e.time_stamp<=hist.front().time_stamp ||
+              (with_key && e.key_frame_time_stamp<hist.front().time_stamp && e.key_frame_time_stamp!=hist.front().active_key)))return false;
+  auto existing=std::lower_bound(hist.begin(),hist.end(),e,beforeEvent);
+  if(existing!=hist.end() && !beforeEvent(e,*existing))return false;
+  AugState earliest=e;
+  if(with_key && (!init_ || e.key_frame_time_stamp>hist.front().time_stamp)){
+    AugState k=makeEvent(keyframe,e.key_frame_time_stamp);
+    auto it=std::lower_bound(hist.begin(),hist.end(),k,beforeEvent);
+    if(it==hist.end() || beforeEvent(k,*it)){insertNewState(k);earliest=k;}
+  }
+  insertNewState(e);
+  if(!init_){
+    init_=initFilter();
+    if(!init_){removeOldState();return false;}
+  } else {
+    auto it=std::lower_bound(hist.begin(),hist.end(),earliest,beforeEvent);
+    bool initializing=false;repropagate(it,initializing);
+  }
+  removeOldState();publishFusedOdom();
+  return true;
+}
+bool EKFImuVision::initUsingPnP(deque<AugState>::iterator it) {
+  if(it==aug_state_hist_.end() || it->type!=pnp)return false;
+  it->mean.setZero();it->mean.head<6>()=it->ut;
+  it->covariance.setZero();it->covariance.topLeftCorner<15,15>().diagonal().setConstant(.08);
+  it->held<<0,0,0,0,0,9.81;
+  for(auto q=it;q!=aug_state_hist_.begin();){
+    --q;if(q->type==imu){it->held=q->ut;break;}
+  }
+  return true;
+}
+bool EKFImuVision::initFilter() {
+  auto& h=aug_state_hist_;
+  auto p=std::find_if(h.begin(),h.end(),[](const AugState& e){return e.type==pnp;});
+  if(p==h.end())return false;
+  auto k=std::find_if(p,h.end(),[](const AugState& e){return e.type==keyframe;});
+  if(k==h.end() || !initUsingPnP(p))return false;
+  h.erase(h.begin(),p);
+  auto it=h.begin()+1;bool initializing=true;repropagate(it,initializing);
+  return true;
+}
+void EKFImuVision::repropagate(deque<AugState>::iterator& it,bool&) {
+  auto& h=aug_state_hist_;
+  if(it==h.begin())++it;
+  for(;it!=h.end();++it){
+    auto& prev=*(it-1);
+    predictIMU(*it,prev,prev.held);
+    if(it->type==imu)it->held=it->ut;
+    else if(it->type==pnp)updatePnP(*it,prev);
+    else if(it->type==vo)updateVO(*it,prev);
+    else changeAugmentedState(*it);
   }
 }
-
-void EKFImuVision::imuCallback(const sensor_msgs::ImuConstPtr& imu_msg) {
-  // TODO
-  // construct a new state using the IMU input and insert the new state into the queue
-
-  AugState new_state;
-  new_state.time_stamp = imu_msg->header.stamp;
-  new_state.key_frame_time_stamp = ros::Time(0);
-  new_state.type = imu;
-  new_state.mean.setZero();
-  new_state.covariance.setZero();
-  new_state.ut.setZero();
-
-  if (!processNewState(new_state, false)) {
-    return;
-  }
-}
-
-void EKFImuVision::predictIMU(AugState& cur_state, AugState& prev_state, Vec6 ut) {
-  // TODO
-  // predict by IMU inputs
-
-  (void)ut;
-  cur_state.mean = prev_state.mean;
-  cur_state.covariance = prev_state.covariance;
-  cur_state.key_frame_time_stamp = prev_state.key_frame_time_stamp;
-}
-
-void EKFImuVision::updatePnP(AugState& cur_state, AugState& prev_state) {
-  // TODO
-  // update by marker PnP measurements
-
-  cur_state.mean = prev_state.mean;
-  cur_state.covariance = prev_state.covariance;
-  cur_state.key_frame_time_stamp = prev_state.key_frame_time_stamp;
-}
-
-void EKFImuVision::updateVO(AugState& cur_state, AugState& prev_state) {
-  // TODO
-  // update by relative pose measurements
-
-  cur_state.mean = prev_state.mean;
-  cur_state.covariance = prev_state.covariance;
-  cur_state.key_frame_time_stamp = prev_state.key_frame_time_stamp;
-}
-
-void EKFImuVision::changeAugmentedState(AugState& state) {
-  ROS_ERROR("----------------change keyframe------------------------");
-
-  // TODO
-  // change augmented state
-  (void)state;
-}
-
-bool EKFImuVision::processNewState(AugState& new_state, bool change_keyframe) {
-  // TODO
-  // process the new state
-  // step 1: insert the new state into the queue and get the iterator to start to propagate (be careful about the change of key frame).
-  // step 2: try to initialize the filter if it is not initialized.
-  // step 3: repropagate from the iterator you extracted.
-  // step 4: remove the old states.
-
-  (void)new_state;
-  (void)change_keyframe;
-  ROS_WARN_THROTTLE(2.0, "Augmented EKF scaffold: processNewState is not implemented yet.");
-  return false;
-}
-
-deque<AugState>::iterator EKFImuVision::insertNewState(AugState& new_state) {
-  // TODO
-  // insert the new state to the queue
-  // update the latest_idx of the type of the new state
-  // return the iterator point to the new state in the queue
-
-  (void)new_state;
-  return aug_state_hist_.end();
-}
-
-void EKFImuVision::repropagate(deque<AugState>::iterator& new_input_it, bool& init) {
-  // TODO
-  // repropagate along the queue from the new input according to the type of the inputs / measurements
-  // publish the latest fused odom
-  // remember to consider the initialization case
-
-  (void)new_input_it;
-  (void)init;
-}
-
 void EKFImuVision::removeOldState() {
-  // TODO
-  // remove the unnecessary old states to prevent the queue from becoming too long
+  auto& h=aug_state_hist_;
+  while(h.size()>1 && (h.back().time_stamp-h[1].time_stamp).toSec()>8.)h.pop_front();
 }
 
 void EKFImuVision::publishFusedOdom() {
@@ -215,37 +202,23 @@ void EKFImuVision::publishFusedOdom() {
   odom.pose.pose.orientation.y = q.y();
   odom.pose.pose.orientation.z = q.z();
 
-  odom.twist.twist.linear.x = last_state.mean(6);
-  odom.twist.twist.linear.y = last_state.mean(7);
-  odom.twist.twist.linear.z = last_state.mean(8);
+  odom.child_frame_id="body";
+  Vec3 vb=q.conjugate()*last_state.mean.segment<3>(6);
+  odom.twist.twist.linear.x = vb.x();
+  odom.twist.twist.linear.y = vb.y();
+  odom.twist.twist.linear.z = vb.z();
 
   fuse_odom_pub_.publish(odom);
 
   geometry_msgs::PoseStamped path_pose;
   path_pose.header.frame_id = path_.header.frame_id = "world";
+  path_pose.pose.orientation = odom.pose.pose.orientation;
   path_pose.pose.position.x = last_state.mean(0);
   path_pose.pose.position.y = last_state.mean(1);
   path_pose.pose.position.z = last_state.mean(2);
-  path_.poses.push_back(path_pose);
+  if (!path_.poses.empty() && path_.poses.back().header.stamp == path_pose.header.stamp) path_.poses.back()=path_pose;
+  else path_.poses.push_back(path_pose);
   path_pub_.publish(path_);
-}
-
-bool EKFImuVision::initFilter() {
-  // TODO
-  // Initial the filter when a keyframe after marker PnP measurements is available
-
-  ROS_WARN_THROTTLE(2.0, "Augmented EKF scaffold: initFilter is not implemented yet.");
-  return false;
-}
-
-bool EKFImuVision::initUsingPnP(deque<AugState>::iterator start_it) {
-  // TODO
-  // Initialize the absolute pose of the state in the queue using marker PnP measurement.
-  // This is only step 1 of the initialization.
-
-  (void)start_it;
-  ROS_WARN_THROTTLE(2.0, "Augmented EKF scaffold: initUsingPnP is not implemented yet.");
-  return false;
 }
 
 Vec3 EKFImuVision::rotation2Euler(const Mat3x3& R) {

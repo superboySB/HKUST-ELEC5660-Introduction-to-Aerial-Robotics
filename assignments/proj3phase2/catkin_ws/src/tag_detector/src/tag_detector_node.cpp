@@ -122,7 +122,7 @@ void process(const vector<int> &pts_id, const vector<cv::Point3f> &pts_3, const 
     cv::undistortPoints(pts_2, un_pts_2, K, D);
 
 
-    solvePnP(pts_3, pts_2, K, R, T);
+    if (!::solvePnP(pts_3, un_pts_2, cv::Mat::eye(3, 3, CV_64F), R, T)) return;
     cv::Mat R_mat(3, 3, CV_64FC1);
     cv::Mat T_mat(3, 1, CV_64FC1);
     for(int i=0;i<3;i++)
@@ -137,7 +137,13 @@ void process(const vector<int> &pts_id, const vector<cv::Point3f> &pts_3, const 
     calculateRMSE(pts_3, pts_2, R_mat, T_mat);
 
     Quaterniond Q_yourwork;
-    Q_yourwork = R;
+    // Convert tag-to-camera DLT into body-in-world pose for the full augmented-EKF launch.
+    Matrix3d Rwt; Rwt << 0,1,0, 1,0,0, 0,0,-1;
+    Matrix3d Rbc=Vector3d(1,-1,-1).asDiagonal();
+    Matrix3d Rwc=Rwt*R.transpose();
+    Matrix3d Rwb=Rwc*Rbc.transpose();
+    T=-Rwc*T-Rwb*Vector3d(.07,-.02,.01);
+    Q_yourwork=Rwb;
     nav_msgs::Odometry odom_yourwork;
     odom_yourwork.header.stamp = frame_time;
     odom_yourwork.header.frame_id = "world";
@@ -172,6 +178,7 @@ void img_callback(const sensor_msgs::ImageConstPtr &img_msg)
     for (unsigned int i = 0; i < Markers.size(); i++)
     {
         int idx = TheMarkerMap.getIndexOfMarkerId(Markers[i].id);
+        if (idx < 0) continue;
 
         char str[100];
         sprintf(str, "%d", idx);

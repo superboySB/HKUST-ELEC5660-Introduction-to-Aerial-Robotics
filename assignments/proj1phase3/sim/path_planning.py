@@ -1,35 +1,39 @@
-from __future__ import annotations
-
+import heapq
 import numpy as np
 
 
-def path_from_a_star(map_points: np.ndarray, grid_size: tuple[int, int, int] = (10, 10, 10)) -> np.ndarray:
-    """
-    Plan a path on a 3D grid using A* (6-connected).
-
-    Args:
-        map_points: An (N, 3) array where:
-                    - map_points[0] is the start [x, y, z]
-                    - map_points[-1] is the target [x, y, z]
-                    - map_points[1:-1] are obstacle locations in the grid.
-                    All coordinates are floats but correspond to integer grid centers.
-                    Note: The grid indices are 1-based (i.e. x in [1, max_x]).
-        grid_size: A tuple (max_x, max_y, max_z) defining the dimensions of the grid.
-
-    Returns:
-        np.ndarray: An (M, 3) array of waypoints for the path.
-                    The waypoints should be the center of the grid cells (i.e., index - 0.5).
-                    The path must start with the start position and end with the target position.
-    """
-    map_points = np.asarray(map_points, dtype=float)
-    if map_points.shape[0] < 2:
-        raise ValueError("map_points must contain at least start and target")
-
-    # TODO: Implement A* algorithm here
-
-    # 1. Parse start, target, and obstacles
-    # 2. Initialize open/closed lists (or queue/visited sets)
-    # 3. Perform A* search
-    # 4. Reconstruct path
-
-    raise NotImplementedError("path_from_a_star not implemented")
+def path_from_a_star(map_points, grid_size=(10,10,10)):
+    points = np.asarray(map_points, dtype=float)
+    limits = np.asarray(grid_size)
+    if points.ndim != 2 or points.shape[1] != 3 or len(points) < 2:
+        raise ValueError("expected start, obstacles and goal in three dimensions")
+    if not np.all(np.isfinite(points)) or np.any(points != np.floor(points)) or np.any(points < 1) or np.any(points > limits):
+        raise ValueError("expected integer one-based cells inside the map")
+    cells = list(map(tuple, points.astype(int)))
+    start, goal = cells[0], cells[-1]
+    blocks = set(cells[1:-1])
+    if start in blocks or goal in blocks:
+        raise ValueError("occupied start or goal")
+    def heuristic(p):
+        return sum(abs(a-b) for a,b in zip(p,goal))
+    queue = [(heuristic(start),0,start)]
+    dist, parent = {start:0}, {}
+    while queue:
+        _, g, p = heapq.heappop(queue)
+        if g != dist[p]:
+            continue
+        if p == goal:
+            path = [p]
+            while path[-1] != start:
+                path.append(parent[path[-1]])
+            return np.asarray(path[::-1],dtype=float)-0.5
+        for axis in range(3):
+            for step in (-1,1):
+                xyz = list(p)
+                xyz[axis] += step
+                q = tuple(xyz)
+                if not 1 <= q[axis] <= limits[axis] or q in blocks or g+1 >= dist.get(q,float("inf")):
+                    continue
+                dist[q], parent[q] = g+1, p
+                heapq.heappush(queue,(g+1+heuristic(q),g+1,q))
+    raise ValueError("no six-connected path")
