@@ -3,7 +3,7 @@ import plotly.graph_objects as go
 import numpy as np
 import asyncio
 from sim.simulator import SimulationEngine
-from sim.trajectories import circle_trajectory, hover_trajectory, square_trajectory
+from sim.trajectories import circle_trajectory, figure_eight_trajectory, hover_trajectory, square_trajectory
 from sim.visualization import (
     make_3d_trajectory_plot,
     make_position_plot,
@@ -18,6 +18,7 @@ TRAJECTORIES = {
     "Hover": hover_trajectory,
     "Circle": circle_trajectory,
     "Square": square_trajectory,
+    "Figure eight": figure_eight_trajectory,
 }
 
 # Styles

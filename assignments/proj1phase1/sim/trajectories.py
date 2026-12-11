@@ -87,3 +87,13 @@ def square_trajectory(t: float, true_s: np.ndarray) -> np.ndarray:
     s_des[9] = yaw_des
     s_des[10] = dyaw_des
     return s_des
+
+
+def figure_eight_trajectory(t, true_s):  # 加分题：根据时间给出平面八字参考，保留课程回调签名。
+    w = 2 * np.pi / 10  # 飞完一圈用 10 s，w 的单位是 rad/s。
+    u = w * t  # 把秒换成相位，后续可以写成简单的正弦。
+    ref = np.zeros(11)  # 11 项依次保存位置、速度、加速度、偏航角与偏航角速度。
+    ref[0:3] = [np.sin(u), 0.5 * np.sin(2 * u), 0]  # y 方向振动两次，形成八字交叉。
+    ref[3:6] = [w * np.cos(u), w * np.cos(2 * u), 0]  # 对位置按时间求一次导数。
+    ref[6:9] = [-w**2 * np.sin(u), -2 * w**2 * np.sin(2 * u), 0]  # 再求导，给外环加速度前馈。
+    return ref  # z 是仿真相对高度，偏航与偏航速度保持零。

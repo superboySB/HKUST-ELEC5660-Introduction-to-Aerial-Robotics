@@ -1,10 +1,11 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ELEC5660 第一讲 · 自主飞行</title><style>html{color-scheme:light}body{margin:0;color:#203444;background:#f2f5f5;font:16px/1.65 -apple-system,BlinkMacSystemFont,'Segoe UI','Microsoft YaHei',sans-serif}main{max-width:1120px;margin:auto;background:white;padding:clamp(16px,4.8vw,66px)}h1{font-size:clamp(25px,3vw,40px);line-height:1.25;color:#12394a}h2{margin-top:2.5em;padding-top:1.2em;border-top:2px solid #bdd6d9;color:#105768}a{color:#056678;text-underline-offset:3px}img{display:block;max-width:100%;height:auto;margin:12px auto}table{border-collapse:collapse;width:100%;font-size:0.95em}td,th{padding:10px 12px;vertical-align:top;text-align:left;border-bottom:1px solid #d2dddd}th{background:#e6f2f1}tr:nth-child(even) td{background:#f9fbfb}pre{background:#eaf1f2;padding:15px;overflow-x:auto}.pager{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.pager button, .pager select{font:inherit;border:1px solid #8aa9aa;background:white;color:#164750;padding:5px 12px;border-radius:5px}.slide{max-height:69vh;max-width:100%;object-fit:contain}.canvas{background:#e9f1f1;border-radius:6px;padding:10px 14px;margin:1.5em 0}.canvas h2{margin:.25em 0;border:0;padding:0;font-size:1.2em}.scroll{overflow-x:auto}table{min-width:590px}code{overflow-wrap:anywhere}</style><main><h1 id="第一讲--一架四旋翼如何实现自主飞行">第一讲 ·
 一架四旋翼如何实现自主飞行</h1>
 <p>HKUST ELEC5660 · Shaojie Shen · 2026 年 2 月 3 日 · 74 页</p>
+<p><b><a href="https://github.com/superboySB/HKUST-ELEC5660-Introduction-to-Aerial-Robotics/blob/learn-sb/learning/lecture-01/lecture-01.ipynb">在线阅读第一讲 Notebook：逐行代码、已运行结果和完整轨迹跟踪作业</a></b></p>
 <p><a href="../../course_notes/L1_spring_2026.pdf">打开第一讲原课件</a>
 ｜ <a
 href="https://github.com/HKUST-Aerial-Robotics/HKUST-ELEC5660-Introduction-to-Aerial-Robotics/tree/2026">课程仓库</a></p>
-<p><strong>先翻第 22、45、65 页。</strong> 第 22
+<p><strong>课件索引。</strong> 第 22
 页解释为什么姿态能改变运动方向。第 45
 页把机体与传感器、估计器、规划器接成闭环。第 65
 页告诉你，第一个工程项目从哪一块开始搭。下文页码均指 2026 春季版。原 PDF
@@ -158,10 +159,7 @@ href="trajectory.csv">完整采样数据 CSV</a></p>
 <div class="sourceCode" id="cb1"><pre
 class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pip install numpy</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> learning/lecture-01/thrust_demo.py</span></code></pre></div>
-<p><strong>官方 Project 1 展示的是闭环跟踪效果。</strong> 原作业 <a
-href="../../assignments/proj1phase1/sim/controller.py">controller.py</a>
-把反馈律留给学生；模板直接执行控制更新会在返回 F、M 时触发
-<code>NameError: name 'F' is not defined</code>。本讲算例直接给动力学指定推力和力矩，不需要补完作业。看下图时可留意期望轨迹与实际轨迹之间的误差。</p>
+<p>下图为课程组发布的闭环演示。本学习分支已补全<a href="../../assignments/proj1phase1/sim/controller.py">控制器</a>。本讲 Notebook 收录了四条轨迹的数值结果与调参对照。</p>
 <p><img src="../../fig/p1p1.gif"
 alt="课程仓库发布的 Project 1 Phase 1 跟踪效果" /></p>
 <h2 id="对着第-45-页读三个项目的源码">对着第 45 页读三个项目的源码</h2>

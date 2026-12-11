@@ -2,9 +2,13 @@
 
 HKUST ELEC5660 · Shaojie Shen · 2026 年 2 月 3 日 · 74 页
 
+**[第一讲 Notebook · 在线阅读代码、逐行解释和已运行结果](lecture-01.ipynb)** ｜ [在 Colab 中运行](https://colab.research.google.com/github/superboySB/HKUST-ELEC5660-Introduction-to-Aerial-Robotics/blob/learn-sb/learning/lecture-01/lecture-01.ipynb)
+
+作业已完成：[控制器源码](../../assignments/proj1phase1/sim/controller.py) · [实验报告](project1-report.pdf) · [代码与报告 ZIP](proj1phase1_superboySB.zip)。下方按页索引可用于回查原图和研究视频。
+
 [打开第一讲原课件](../../course_notes/L1_spring_2026.pdf) ｜ [课程仓库](https://github.com/HKUST-Aerial-Robotics/HKUST-ELEC5660-Introduction-to-Aerial-Robotics/tree/2026)
 
-**先翻第 22、45、65 页。** 第 22 页解释为什么姿态能改变运动方向。第 45 页把机体与传感器、估计器、规划器接成闭环。第 65 页告诉你，第一个工程项目从哪一块开始搭。下文页码均指 2026 春季版。原 PDF 中的演示保留了静态画面，有些是黑帧；下文按页列出能对应到的公开演示。
+**课件索引。** 第 22 页解释为什么姿态能改变运动方向。第 45 页把机体与传感器、估计器、规划器接成闭环。第 65 页告诉你，第一个工程项目从哪一块开始搭。下文页码均指 2026 春季版。原 PDF 中的演示保留了静态画面，有些是黑帧；下文按页列出能对应到的公开演示。
 
 ## 按页读原课件
 
@@ -48,7 +52,7 @@ python -m pip install numpy
 python learning/lecture-01/thrust_demo.py
 ```
 
-**官方 Project 1 展示的是闭环跟踪效果。** 原作业 [controller.py](../../assignments/proj1phase1/sim/controller.py) 把反馈律留给学生；模板直接执行控制更新会在返回 F、M 时触发 `NameError: name 'F' is not defined`。本讲算例直接给动力学指定推力和力矩，不需要补完作业。看下图时可留意期望轨迹与实际轨迹之间的误差。
+下图为课程组发布的闭环演示。上游初始模板预留了反馈律，本学习分支已补全[控制器](../../assignments/proj1phase1/sim/controller.py)。新版 [Notebook](lecture-01.ipynb) 中的四条跟踪轨迹、误差和增益对照来自本次仿真。
 
 ![课程仓库发布的 Project 1 Phase 1 跟踪效果](../../fig/p1p1.gif)
 
