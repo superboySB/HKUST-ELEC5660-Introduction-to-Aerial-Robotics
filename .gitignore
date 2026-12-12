@@ -17,3 +17,7 @@ logs/
 .DS_Store
 
 .thumbs
+# 本地课程回放和 Jupyter 缓存
+learning/runs/
+.ipynb_checkpoints/
+.nicegui/

@@ -2,6 +2,8 @@
 
 从 [第一讲的四旋翼实验](lecture-01/lecture-01.ipynb) 开始，依次学习动力学、控制、规划、视觉与状态估计。最后一讲把定位结果送回控制器，在 25 秒的仿真飞行中检查整条链路。
 
+**运行整门课**　克隆 `learn-sb` 后在仓库根目录执行 `./learn up`，一个容器同时打开 JupyterLab 和三套原版网页仿真。`./learn check` 重新计算三份实验日志并重跑十讲。[Docker 使用指南](docker/README.md) 还包括原生 C++ 编译、ROS 回放和 rosbag 提取。
+
 每讲都能独立阅读。先看公式里的量属于哪个坐标系、单位是什么，再对照相邻代码和输出。正文给出推导、数值和作业解法，原课件放在文末供回查。点击下表讲次打开 Notebook，最后一列可以单独播放动画。
 
 | 讲次 | 内容 | 动画 |
@@ -16,6 +18,23 @@
 | [第8讲 · 贝叶斯与卡尔曼融合](lecture-08/lecture-08.ipynb) | 门后验、连续噪声离散化。真实 IMU 和标记板观测的 15 维融合 · [实验报告](lecture-08/project-report.pdf) | [测量方差与卡尔曼增益](lecture-08/motion.gif) |
 | [第9讲 · 增广 EKF 与粒子滤波](lecture-09/lecture-09.ipynb) | 关键帧复制、迟到重播、粒子滤波。三路课程记录的 21 维融合 · [实验报告](lecture-09/project-report.pdf) | [测距的双峰似然](lecture-09/motion.gif) |
 | [第10讲 · 位姿图与视觉惯性 SLAM](lecture-10/lecture-10.ipynb) | 闭环校正、预积分与边缘化。把估计送入飞控的 25 秒综合实验 · [实验报告](lecture-10/project-report.pdf) | [IMU 预积分](lecture-10/motion.gif) · [飞行位置与两种误差](lecture-10/flight.gif) |
+
+## 每讲怎样把公式对到代码
+
+原课件页码按本分支随附的 2026 春季 PDF 计算。原始模拟器、留给学生的函数、学习分支作答与讲义新增实验在正文中分别标注。读表时先看左列的问题，建议先独立预测结果，再点右列核对源码。
+
+| 讲次与要检验的命题 | 推导与实验 | 源码或入口 |
+| --- | --- | --- |
+| 01 · 给更大的位置误差，水平加速度会一直增长吗？ | 从推力投影、倾角限幅推到首个控制周期和两种 RK4 步长。用分量误差解释三维跟踪 RMS。 | [外环与内环](../assignments/proj1phase1/sim/controller.py) · [模拟器](../assignments/proj1phase1/sim/simulator.py) |
+| 02 · 四个电机都能实现所需的总推力和力矩吗？ | 解混控矩阵，检查单桨的可行区间。用无外力矩解析解核对刚体耦合和角动量守恒。 | [牛顿与欧拉方程](../assignments/proj1phase1/sim/dynamics.py) · [旋转约定](../assignments/proj1phase1/sim/math_utils.py) |
+| 03 · 转弯时怎样从轨迹算出角速度和力矩？ | 逐项求导直到 snap。用 181 个时刻检查 ZXY 中的滚转项，再把前馈量送回刚体模型。 | [四旋翼控制器](../assignments/proj1phase1/sim/controller.py) |
+| 04 · 两种最小 snap 解法为何应该给出同一条曲线？ | 约束方程与端点选择矩阵独立求解，核对 10 段的接缝。构造 A* 高估剩余代价的反例。 | [三种生成器](../assignments/proj1phase2/sim/trajectories.py) |
+| 05 · 角点得分、匹配精度和 ROC 各衡量什么？ | 对照课件第 63 页与 Harris，固定候选集后计算假正率。另用 BFS 核对三张地图的最短步数。 | [三维路径项目](../assignments/proj1phase3/sim/trajectories.py) |
+| 06 · 只要有点离开平面就能做三维 DLT 吗？ | 对倾斜平面和非共面样本分别检查矩阵秩。对真实标记角点手写 Huber 迭代，和独立优化器交叉检验。 | [标记板定位](../assignments/proj2phase1/catkin_ws/src/tag_detector/src/tag_detector_node.cpp) |
+| 07 · 极线误差很小就能证明深度准确吗？ | 从多层光流到左右相机外参。把匹配沿极线移动两像素，检查深度，再从相机位姿还原机体位姿。 | [立体视觉里程计](../assignments/proj2phase2/catkin_ws/src/stereo_vo/stereo_vo_estimator/src/estimator.cpp) |
+| 08 · 相机只观测位置，速度为何也被修正？ | 用条件高斯和精度矩阵独立计算同一后验。对照连续谱密度和每步方差，把二维检验带入 15 维滤波器。 | [绝对位姿融合](../assignments/proj3phase1/catkin_ws/src/ekf/src/ekf_node.cpp) |
+| 09 · 关键帧为什么要保留交叉协方差？ | 推导 6×21 观测雅可比并做中心差分。在记录中人为遮蔽三秒定位，比较有无 VO 时对留出观测的偏差。 | [增广模型](../assignments/proj3phase2/catkin_ws/src/aug_ekf/src/ekf_model.cpp) · [事件回放](../assignments/proj3phase2/catkin_ws/src/aug_ekf/src/ekf_filter.cpp) |
+| 10 · 旧状态离开滑窗时，如何保留它带来的约束？ | 从位姿图的局部残差到 Schur 先验，再检验预积分偏置修正、逆深度、时延和 2,500 个闭环时刻。 | [综合回放](lecture-10/replay_lab3.py) · [Lab 3](../lab/lab3/Lab3.pdf) |
 
 ## 动手验证
 
@@ -38,13 +57,9 @@
 
 GitHub 可以直接查看已保存的结果。如果预览只显示静态帧，请点表内的 GIF。10 讲的动画均由本讲代码绘制。重跑时，新的 GIF 写入单元输出，仓库里的独立 GIF 保留默认参数。
 
-下载 `learn-sb` 分支，在相应讲次目录用 Jupyter 打开 Notebook，重启内核后从头运行。建议用 Python 3.12，在同一个环境中安装依赖。
+完整仓库运行可以保留作业源码、标定文件和数据的相对路径。只下载一个 Notebook 时，部分源码对照实验需要本地仓库，部分数据读取会尝试联网。默认环境是 CPU 版 Python 3.12，采用 [149 项依赖锁](docker/requirements.lock)。首次构建后，`./learn check` 不需要访问外部网络。
 
-```bash
-python -m pip install jupyterlab ipykernel numpy scipy matplotlib pillow opencv-python
-```
-
-本版从各讲目录使用独立的 Python 3.12 和 IPython 环境顺序执行，数值和图像保存在 Notebook 中。用于复核的版本为 NumPy 2.3.5、SciPy 1.17.0、Matplotlib 3.10.8、Pillow 13.0.0、OpenCV 5.1.0。若单独下载某份讲义，首次运行可能联网读取课程源码或样本。
+重跑会清空内存里的旧输出，在单独的进程执行每一讲，验证图片和 GIF，结果输出到 `learning/runs/` 下的新目录。参考版本包含 **214 个代码单元、55 张静态图、12 段动画**。小节中的数值对应默认参数。改模型或数据后应当重新计算。
 
 第 5 讲比较了两个 OpenCV 版本下的 SIFT 结果。第 8、9 讲用同一套 ZXY 角度约定，第 10 讲的三维位置误差和第 1 讲的分量 RMSE 相差一个统计因子，比较前先统一口径。
 

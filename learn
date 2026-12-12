@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# 宿主机只需 Bash 和 Docker。运行目录可任意选，所有路径相对本脚本定位。
+set -euo pipefail
+cd "$(dirname "$0")"
+root=$(pwd -P)
+cmd=${1:-up}
+if [[ $# -gt 0 ]]; then shift; fi
+name=${ELEC_NAME:-elec5660-sb}
+variant=${ELEC_TARGET:-course}
+
+usage() {
+    cat <<'END_HELP'
+./learn up [course|full]      自动构建并在后台启动 JupyterLab 和三套网页仿真器
+./learn url                   重新显示本地登录地址
+./learn run [1 2 ...]         执行指定讲次，省略讲次则重跑全部。可加 --kernel
+./learn check                 重建并核对三份仿真日志，再离线执行十讲
+./learn replay                只复核仿真日志
+./learn extract BAG_DIR       从四个原始 ROS bag 另存样本
+./learn native [fusion|build|check]  完整镜像中的原生 ROS 测试，默认 fusion
+./learn all                   同一个完整容器内运行 check、四个工作区编译和双 EKF 回放
+./learn shell [course|full]   进入运行中的教学容器或一次性命令行环境
+./learn build [course|full]   显式重建镜像
+./learn logs                  查看教学容器日志
+./learn down                  停止并移除本项目的教学容器，保留本地结果
+END_HELP
+}
+case "$cmd" in
+    help|-h|--help) usage; exit 0 ;;
+    up|shell|build) variant=${1:-$variant} ;;
+    all|native) variant=full ;;
+    url|logs|down|run|check|replay|extract) ;;
+    *) usage >&2; exit 2 ;;
+esac
+case "$variant" in course|full) ;; *) usage >&2; exit 2 ;; esac
+if ! command -v docker >/dev/null; then
+    echo "请先安装并启动 Docker Engine 或 Docker Desktop。" >&2; exit 1
+fi
+docker info >/dev/null
+image="elec5660-sb:$variant"
+context=learning/docker
+signature=$(cat "$context/Dockerfile" "$context/requirements.lock" | cksum | awk '{print $1}')
+build_image() {
+    docker build -f "$context/Dockerfile" --target "$variant" \
+        --label "elec5660.dependencies=$signature" -t "$image" .
+}
+# 只操作由当前目录启动的课程容器，避免误关同名服务。
+owner=$(docker container inspect -f '{{index .Config.Labels "elec5660.path"}}' "$name" 2>/dev/null || true)
+if [[ -n "$owner" && "$owner" != "$root" ]]; then
+    echo "已有同名容器。请用 ELEC_NAME 设置另一个名称。" >&2
+    exit 1
+fi
+links() { docker exec "$name" python "$context/serve.py" links; }
+case "$cmd" in
+    url) links; exit ;;
+    logs) exec docker logs --tail 150 "$name" ;;
+    down)
+        if [[ "$owner" == "$root" ]]; then docker stop "$name"; fi
+        exit ;;
+    build) build_image; exit ;;
+esac
+if [[ "$owner" == "$root" && ( "$cmd" == up || "$cmd" == shell ) ]]; then
+    current=$(docker container inspect -f '{{.Config.Image}}' "$name")
+    if [[ "$current" != "$image" && ( "$cmd" == up || $# -gt 0 ) ]]; then
+        echo "当前运行 $current。先 ./learn down 再选择 $variant。" >&2
+        exit 1
+    fi
+    if [[ "$cmd" == shell ]]; then exec docker exec -it "$name" bash; fi
+    links
+    exit
+fi
+cached=$(docker image inspect -f '{{index .Config.Labels "elec5660.dependencies"}}' "$image" 2>/dev/null || true)
+if [[ "$cached" != "$signature" ]]; then build_image; fi
+mkdir -p learning/runs
+# 在 Linux 上，保存的文件属于当前用户。只把本项目和显式提供的 bag 目录挂进去。
+args=(--rm --init --user "$(id -u):$(id -g)" --shm-size 512m
+      --workdir /course --mount "type=bind,source=$root,target=/course"
+      -e "ELEC_JOBS=${ELEC_JOBS:-2}" -e "ELEC_NATIVE_JOBS=${ELEC_NATIVE_JOBS:-1}")
+case "$cmd" in
+    up)
+        ports=()
+        for pair in "LAB_PORT:8888" "P11_PORT:8081" "P12_PORT:8082" "P13_PORT:8083"; do
+            key=${pair%:*}
+            internal=${pair#*:}
+            external=${!key:-$internal}
+            [[ "$external" =~ ^[0-9]+$ ]] || { echo "$key 必须是端口号" >&2; exit 2; }
+            ports+=(-p "127.0.0.1:$external:$internal" -e "$key=$external")
+        done
+        docker run -d --name "$name" --label "elec5660.path=$root" "${args[@]}" "${ports[@]}" "$image"
+        if ! links; then echo "启动失败。请查看 ./learn logs 并确认端口未占用。" >&2; exit 1; fi ;;
+    shell) exec docker run "${args[@]}" -it "$image" bash ;;
+    extract)
+        bags=$(cd "${1:?请指定四份原始 bag 所在目录}" && pwd -P)
+        for bn in images realsense_1 ekf_A3 imu_pnp_vo; do
+            [[ -f "$bags/$bn.bag" ]] || { echo "缺少 $bn.bag" >&2; exit 2; }
+        done
+        exec docker run "${args[@]}" --network none --mount "type=bind,source=$bags,target=/bags,readonly" \
+            "$image" python "$context/run_course.py" extract ;;
+    run|check|replay)
+        exec docker run "${args[@]}" --network none "$image" python "$context/run_course.py" "$cmd" "$@" ;;
+    native)
+        exec docker run "${args[@]}" --network none "$image" bash "$context/native.sh" "${1:-fusion}" ;;
+    all)
+        exec docker run "${args[@]}" --network none "$image" bash -ec \
+            'python learning/docker/run_course.py check && bash learning/docker/native.sh check' ;;
+esac

@@ -1,0 +1,18 @@
+# Course notebooks and tutorials. Use the headless wheel to avoid X11 and libGL.
+numpy==2.3.5
+scipy==1.17.0
+matplotlib==3.10.8
+pillow==13.0.0
+opencv-python-headless==5.1.0.95
+rosbags>=0.10,<0.12
+# Notebook server and execution
+jupyterlab>=4.4,<5
+jupyter-server>=2.15,<3
+ipykernel>=6.29,<8
+nbclient>=0.10,<0.12
+nbformat>=5.10,<6
+nbconvert>=7.16,<8
+# Three original Project 1 web apps
+nicegui==2.24.2
+plotly==6.5.2
+evo==1.31.1

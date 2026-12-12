@@ -1,0 +1,40 @@
+name: ELEC5660 course
+on:
+  push:
+    branches: [learn-sb]
+    paths:
+      - learn
+      - learning/**
+      - assignments/**
+      - .github/workflows/elec5660.yml
+  workflow_dispatch:
+    inputs:
+      native:
+        description: Compile the four ROS workspaces and replay EKF messages
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  notebooks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the CPU image
+        run: ./learn build
+      - name: Rebuild simulator logs and execute every notebook offline
+        run: ./learn check --kernel
+      - name: Verify JupyterLab and all three Project 1 apps
+        run: |
+          trap './learn down' EXIT
+          ./learn up >/dev/null
+          docker exec elec5660-sb python learning/docker/serve.py ready
+          for port in 8081 8082 8083; do
+            curl --retry 3 --fail --silent --output /dev/null "http://127.0.0.1:$port/"
+          done
+      - name: Optional native integration
+        if: inputs.native == true
+        run: ./learn native check
