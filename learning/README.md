@@ -1,23 +1,31 @@
 # ELEC5660 中文学习笔记
 
-按 2026 春季课程顺序学习。打开每讲的 Notebook 即可看到中文逐行解释、已执行代码和结果；课件与作者演示留作参考。
+按 2026 春季课程顺序阅读。每一讲都有公式推导、对应的 Python 代码、数值算例和可直接查看的图。点讲次打开 Notebook，点最后一列可单独播放动画。
 
-| 讲次 | 内容 |
-| --- | --- |
-| [第一讲](lecture-01/lecture-01.ipynb) | 自主飞行系统概览：四旋翼如何平移，定位、规划和控制如何接在一起，三个项目分别实现什么 |
-| [第二讲](lecture-02/lecture-02.ipynb) | 刚体运动与四旋翼动力学。由传感器杆臂速度推到四桨力矩与侧移轨迹，和课程原版核对 13 维状态导数 |
-| [第3讲 · 反馈与轨迹跟踪](lecture-03/lecture-03.ipynb) | P、PD、PID 的抗扰响应，平坦输出，复用第一讲的 P1.1 解答 |
-| [第4讲 · 最小 Snap 与规划搜索](lecture-04/lecture-04.ipynb) | 从约束组装 KKT，比较三种生成器在 Path 1 的跟踪结果 · [实验报告](lecture-04/project-report.pdf) |
-| [第5讲 · 相机、角点与特征匹配](lecture-05/lecture-05.ipynb) | Harris、SIFT、匹配精度；三张课程地图上的三维 A* 闭环 · [实验报告](lecture-05/project-report.pdf) |
-| [第6讲 · 3D 配准与标记板 PnP](lecture-06/lecture-06.ipynb) | ICP、平面 DLT、重投影细化、RANSAC；44 帧标记观测 · [实验报告](lecture-06/project-report.pdf) |
-| [第7讲 · 光流、双目与视觉里程计](lecture-07/lecture-07.ipynb) | 从 15 对同步真图生成稀疏深度、关键帧运动和相机轨迹 · [实验报告](lecture-07/project-report.pdf) |
-| [第8讲 · 贝叶斯与卡尔曼融合](lecture-08/lecture-08.ipynb) | 门后验、连续噪声离散化；真实 IMU 和标记板观测的 15 维融合 · [实验报告](lecture-08/project-report.pdf) |
-| [第9讲 · 增广 EKF 与粒子滤波](lecture-09/lecture-09.ipynb) | 关键帧复制、迟到重播、粒子滤波；三路课程记录的 21 维融合 · [实验报告](lecture-09/project-report.pdf) |
-| [第10讲 · 位姿图与视觉惯性 SLAM](lecture-10/lecture-10.ipynb) | 闭环校正、预积分与边缘化；把估计送入飞控的 25 秒综合实验 · [实验报告](lecture-10/project-report.pdf) |
+| 讲次 | 内容 | 动画 |
+| --- | --- | --- |
+| [第一讲](lecture-01/lecture-01.ipynb) | 自主飞行系统概览：四旋翼如何平移，定位、规划和控制如何接在一起，三个项目分别实现什么 | [螺旋跟踪与误差](lecture-01/motion.gif) |
+| [第二讲](lecture-02/lecture-02.ipynb) | 刚体运动与四旋翼动力学。由传感器杆臂速度推到四桨力矩与侧移轨迹，和课程原版核对 13 维状态导数 | [旋转杆臂与切向速度](lecture-02/motion.gif) |
+| [第3讲 · 反馈与轨迹跟踪](lecture-03/lecture-03.ipynb) | P、PD、PID 的抗扰响应，平坦输出，复用第一讲的 P1.1 解答 | [P、PD、PID 高度响应](lecture-03/motion.gif) |
+| [第4讲 · 最小 Snap 与规划搜索](lecture-04/lecture-04.ipynb) | 手写不等时长的最小 Snap 求解器，核对拼接处的导数，在 Path 1 比较三种生成器 · [实验报告](lecture-04/project-report.pdf) | [Dijkstra 和 A* 逐步搜索](lecture-04/motion.gif) |
+| [第5讲 · 相机、角点与特征匹配](lecture-05/lecture-05.ipynb) | Harris、SIFT、匹配精度；三张课程地图上的三维 A* 闭环 · [实验报告](lecture-05/project-report.pdf) | [径向畸变](lecture-05/motion.gif) |
+| [第6讲 · 3D 配准与标记板 PnP](lecture-06/lecture-06.ipynb) | ICP、平面 DLT、重投影细化、RANSAC；44 帧标记观测 · [实验报告](lecture-06/project-report.pdf) | [RANSAC 成功概率](lecture-06/motion.gif) |
+| [第7讲 · 光流、双目与视觉里程计](lecture-07/lecture-07.ipynb) | 从 15 对同步真图生成稀疏深度、关键帧运动和相机轨迹 · [实验报告](lecture-07/project-report.pdf) | [视差和深度误差](lecture-07/motion.gif) |
+| [第8讲 · 贝叶斯与卡尔曼融合](lecture-08/lecture-08.ipynb) | 门后验、连续噪声离散化；真实 IMU 和标记板观测的 15 维融合 · [实验报告](lecture-08/project-report.pdf) | [测量方差与卡尔曼增益](lecture-08/motion.gif) |
+| [第9讲 · 增广 EKF 与粒子滤波](lecture-09/lecture-09.ipynb) | 关键帧复制、迟到重播、粒子滤波；三路课程记录的 21 维融合 · [实验报告](lecture-09/project-report.pdf) | [测距的双峰似然](lecture-09/motion.gif) |
+| [第10讲 · 位姿图与视觉惯性 SLAM](lecture-10/lecture-10.ipynb) | 闭环校正、预积分与边缘化；把估计送入飞控的 25 秒综合实验 · [实验报告](lecture-10/project-report.pdf) | [IMU 预积分](lecture-10/motion.gif) |
 
 ## 运行与数据来源
 
-GitHub 可直接阅读全部已保存的代码输出。下载仓库后，进入对应讲次目录，用 Python 3、NumPy、Matplotlib、SciPy 和 OpenCV（opencv-python 4.6 及以上）运行。每讲从第一个单元开始；第 4–10 讲把实验样本放在同一目录。单独在 Colab 打开时会从本分支读取相同的小样本。
+在 GitHub 可直接看已保存的图与输出。如果当前预览只显示静态帧，点表内的 GIF。第 1–4 讲包含逐帧绘图代码，第 5–10 讲加载与公式对应的预制动画。改变这些讲次的实验参数后，数值输出和静态图会重新计算，预制动画仍按讲中给出的参数播放。
+
+下载 `learn-sb` 分支，在相应讲次目录用 Jupyter 打开 Notebook，重启内核后从头运行。建议用 Python 3.12，在同一个环境中安装依赖。
+
+```bash
+python -m pip install jupyterlab ipykernel numpy scipy matplotlib pillow opencv-python
+```
+
+若单独下载某份讲义，首次运行可能联网读取对应课程源码、样本或动图。第 5 讲比较了两个 OpenCV 版本下的 SIFT 结果。第 8、9 讲用同一套 ZXY 角度约定，第 10 讲的三维位置误差和第 1 讲的分量 RMSE 相差一个统计因子，比较前先统一口径。
 
 | 实验来源 | 数据与复现 |
 | --- | --- |
