@@ -4,7 +4,7 @@
 
 **learn-sb 中文自学版** · [从第一讲开始](learning/lecture-01/lecture-01.ipynb) · [十讲目录、作业和动画](learning/README.md) · [Docker 使用指南](learning/docker/README.md)
 
-克隆 `learn-sb` 分支，在仓库根目录运行 `./learn up`。首次启动会自动构建一个 CPU 镜像，然后打印 JupyterLab 与三套原版网页仿真器的本机地址。只想复算结果时，直接运行 `./learn check`。原生 ROS 1 与 C++ 项目可选 `./learn up full`。讲义使用随仓库提供的样本，重跑全部十讲无需先下载完整 rosbag。
+克隆 `learn-sb` 分支，在仓库根目录运行 `./learn up`。首次启动会自动构建一个 CPU 镜像，然后打印 JupyterLab 与三套原版网页仿真器的本机地址。只想复算结果时，直接运行 `./learn check`。需要在同一个环境中编译和运行 ROS 1 与 C++ 项目，可用 `./learn up full` 进入课堂，或 `./learn all` 执行包含七个原生节点的整课验收。讲义使用随仓库提供的样本，重跑全部十讲无需先下载完整 rosbag。
 
 ELEC5660 is an HKUST PG course which gives a comprehensive introduction to aerial robots. The goal of this course is to expose students to relevant mathematical foundations and algorithms and train them to develop real-time software modules for aerial robotic systems. Topics to be covered include rigid-body dynamics, system modeling, control, trajectory planning, sensor fusion, and vision-based state estimation. Students will complete a series of projects that combine into an aerial robot that is capable of vision-based autonomous indoor navigation.
 

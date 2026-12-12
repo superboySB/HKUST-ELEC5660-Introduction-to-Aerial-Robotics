@@ -32,11 +32,11 @@ FROM course AS full
 USER root
 ENV HOME=/root USER=root LOGNAME=root
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-      build-essential cmake pkg-config catkin ros-core rosbash ros-environment \
+      build-essential clang-14 cmake pkg-config catkin ros-core rosbash ros-environment \
       ros-message-generation ros-message-runtime ros-std-msgs ros-geometry-msgs \
       libroscpp-dev libstd-msgs-dev libsensor-msgs-dev libgeometry-msgs-dev \
       libnav-msgs-dev libvisualization-msgs-dev libtf-dev libmessage-filters-dev \
-      python3-rospy python3-sensor-msgs python3-nav-msgs python3-geometry-msgs python3-numpy \
+      python3-rospy python3-sensor-msgs python3-nav-msgs python3-geometry-msgs python3-numpy python3-opencv \
       libcv-bridge-dev libopencv-dev libpcl-dev libpcl-conversions-dev libceres-dev \
       libeigen3-dev libdw-dev libboost-filesystem-dev libboost-program-options-dev \
       libboost-system-dev xvfb xauth \

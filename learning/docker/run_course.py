@@ -211,6 +211,15 @@ def main():
         "engine": "ipykernel" if args.kernel else "ipython",
         "lessons": [],
     }
+    # 保存参与比对的原生摘录，避免下一次回放覆盖本次结果的依据。
+    if args.mode in ("run", "check"):
+        native_path = os.environ.get("ELEC_NATIVE_SAMPLE")
+        source = Path(native_path) if native_path else THIS.parent / "native-sample.npz"
+        snapshot = out / "native-sample.npz"
+        shutil.copyfile(source, snapshot)
+        os.environ["ELEC_NATIVE_SAMPLE"] = str(snapshot)
+        summary["native_sample"] = "custom" if native_path else "bundled"
+        print("C++ 对照记录", source, flush=True)
     started = time.monotonic()
     if args.mode in ("replay", "check"):
         summary["simulator_fields"] = replay(out)

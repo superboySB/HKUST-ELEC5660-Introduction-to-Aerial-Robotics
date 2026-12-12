@@ -59,10 +59,10 @@ exit
 | --- | --- |
 | `./learn native fusion` | 编译 P3.1 和 P3.2 估计节点及相对位姿消息，并回放两段 14 秒记录 |
 | `./learn native build` | 编译 P2.1、P2.2、P3.1、P3.2 四个工作区中的作业节点 |
-| `./learn native check` | 四个工作区编译后执行两套滤波节点的消息回放 |
-| `./learn all` | 一个完整容器内顺序运行十讲、模拟器日志核对、四个工作区编译和两套 EKF 回放 |
+| `./learn native check` | 在四个工作区编译并运行七个节点，回放图像和两组融合数据，输出七份 CSV |
+| `./learn all` | 在一个完整容器内执行原生检查，再用新输出复算第 6–9 讲，并完成全部十讲及三份仿真日志验收 |
 
-完整镜像需要下载较多 Debian 包和编译模板库，建议在 Linux x86-64 上运行。编译默认一次一个任务，可用 `ELEC_NATIVE_JOBS` 调整。C++ 依赖通过 Debian 12 的系统 Python 和 ROS 包加载，Jupyter 使用独立的 Python 3.12。原课使用 ROS 1 接口，原生扩展不等同于上游云桌面或指定的 Ubuntu Noetic 环境。
+完整镜像需要下载较多 Debian 包和编译模板库，建议在 Linux x86-64 上运行。原生节点使用 Clang 14，默认同时编译一个目标文件，可用 `ELEC_NATIVE_JOBS` 调整。C++ 依赖通过 Debian 12 的系统 Python 和 ROS 包加载，Jupyter 使用独立的 Python 3.12。原课使用 ROS 1 接口，原生扩展不等同于上游云桌面或指定的 Ubuntu Noetic 环境。
 
 [原生脚本](native.sh) 把每个阶段的源码复制到 `learning/runs/native/` 下面的独立工作区，在副本中处理消息生成顺序、Boost 占位符及编译参数。产物保留在各自的 `devel` 目录。若要直接使用这些包，在完整容器的 Bash 里执行下面几行。不同阶段的同名包分开加载。
 
@@ -72,7 +72,28 @@ source learning/runs/native/proj3phase2/devel/setup.bash
 rospack find aug_ekf
 ```
 
-节点自测使用本容器内的临时 ROS master。程序将第 8 讲 IMU 与标记板观测、第 9 讲 IMU、绝对位姿和相对 VO 观测按时间顺序转为 ROS 消息，检查输出数量、时间跨度、四元数模长和有限性。结果写到 `learning/runs/native/ekf.csv` 与 `aug_ekf.csv`。输入已经包含视觉观测，测试不从原始相机图像重跑整个 C++ 感知前端。第 6、7 讲的图像实验可在 Notebook 中直接复现。
+## 用 C++ 结果核对第 6–9 讲
+
+[图像回放](native_vision.py) 和[滤波回放](native.sh) 各自使用临时 ROS master，仅在容器回环地址通信。[样本整理脚本](native_sample.py) 把每个阶段的 CSV 变成可离线读取的 NumPy 数组。第 6、7 讲保留每帧结果。第 8、9 讲只保留与视觉观测相差不超过 1 微秒的消息，并保留同一时刻的多条发布。所有 CSV 在 `learning/runs/native/` 下，列依次为时间戳（秒）、位置或外参平移 xyz（米）、四元数 xyzw。
+
+| 讲次与原始输入 | 原生结果文件 | 讲义中可复查的现象 |
+| --- | --- | --- |
+| [06 · 标记定位](../lecture-06/lecture-06.ipynb)，同一张灰度图 | `tag_detector.csv`、`proj3phase1_tag_detector.csv`、`proj3phase2_tag_detector.csv` | P2.1 和 P3.1 输出板到相机的变换，P3.2 已经输出世界系机体位姿。用相机外参和杆臂独立复算，检查旋转方向和平移符号。 |
+| [07 · 双目里程计](../lecture-07/lecture-07.ipynb)，15 对同步图像 | `stereo_vo.csv`、`proj3phase2_stereo_vo.csv` | 两份 C++ 代码逐帧交叉检查。讲义把 Python 相机轨迹换到机体系后再比较，随附样本的位置差异 RMS 为 0.87 cm。 |
+| [08 · EKF](../lecture-08/lecture-08.ipynb)，5,590 条 IMU 与 280 条视觉输入 | `ekf.csv` | Python 保存视觉校正后的状态。匹配 279 个校正时刻，比较同一时间戳第一次与最后一次发布，解释预测与校正之间的差距。 |
+| [09 · 增广 EKF](../lecture-09/lecture-09.ipynb)，6,008 条 IMU、绝对与相对位姿输入 | `aug_ekf.csv` | 比较按行和按时间配对。随附记录中，194 个共同校正时刻的三维位置差异 RMS 约 0.25 mm。 |
+
+日常使用 `./learn check` 时，讲义读[随课原生记录](native-sample.npz)，无需编译 C++。`./learn all` 使用刚生成的 `learning/runs/native/native-sample.npz`，并将它复制到本次验收目录，便于下次回放后追溯。ROS 消息异步到达，多次运行的发布条数和个别数值可能略有变化。原生检查会核对时间、输出覆盖率、数值有限性、四元数以及同输入下的外参和位姿关系。表中的数值是同一输入下两套实现的差异，不能据此推断相对动捕真值的精度。
+
+第 6 讲随课保存首张原图和 44 帧角点。第 7 讲使用保存的真实图像对。第 8、9 讲分别来自另外两份记录，已经包含视觉观测。这四个实验各自复现一个阶段，不能把四份数据按行串成一次飞行。第 10 讲的闭环实验提供可重复的合成观测。
+
+若从完整容器的 JupyterLab 里修改了 C++ 作业，打开 **File → New → Terminal**，在同一容器中执行以下命令。最后一条命令会直接使用新节点的输出。
+
+```bash
+cd /course
+bash learning/docker/native.sh check
+ELEC_NATIVE_SAMPLE=/course/learning/runs/native/native-sample.npz python learning/docker/run_course.py run 6 7 8 9
+```
 
 ## 换用原始 rosbag
 

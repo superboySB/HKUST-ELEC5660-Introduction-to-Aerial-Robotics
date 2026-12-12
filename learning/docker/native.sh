@@ -17,11 +17,14 @@ fi
 export PATH=/usr/bin:/bin:/usr/local/bin
 unset PYTHONHOME PYTHONPATH ROS_PACKAGE_PATH CMAKE_PREFIX_PATH
 export ROS_VERSION=1 ROS_PYTHON_VERSION=3
+# 和课程原生自测使用相同的工具链。原课部分工程没有传递第三方头文件搜索路径。
+export CC=clang-14 CXX=clang++-14 LDFLAGS=-Wl,--as-needed
+export CPLUS_INCLUDE_PATH=/usr/include/eigen3:/usr/include/opencv4:/usr/include/pcl-1.13
 if [[ ! -f /usr/share/catkin/cmake/toplevel.cmake ]]; then
     echo "缺少 catkin。请先构建并使用 full 镜像。" >&2
     exit 1
 fi
-mkdir -p "$output"
+mkdir -p "$HOME" "$output"
 output=$(cd "$output" && pwd)
 export ROS_HOME="$output/ros"
 mkdir -p "$ROS_HOME"
@@ -88,6 +91,10 @@ for pair in "${nodes[@]}"; do
 done
 echo "原生构建完成。进入对应工作区可执行 source $output/proj3phase2/devel/setup.bash"
 if [[ $mode == build ]]; then exit 0; fi
+if [[ $mode == check ]]; then
+    # 先让 P2 读取图像，避免加载 P3.2 工作区中同名的视觉包。
+    /usr/bin/python3 "$root/learning/docker/native_vision.py" "$root" "$output"
+fi
 
 # 这里只需要 P3.2 动态生成的 relative_pose 消息。绝对路径直接启动每个作业的节点。
 set +u
@@ -239,3 +246,8 @@ finally:
                 child.kill()
                 child.wait()
 PY
+
+# 完整回放后，让十讲验收能直接读取同一次运行的原生输出。
+if [[ $mode == check ]]; then
+    /usr/bin/python3 "$root/learning/docker/native_sample.py" "$output"
+fi

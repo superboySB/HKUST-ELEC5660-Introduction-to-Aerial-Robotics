@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       native:
-        description: Compile the four ROS workspaces and replay EKF messages
+        description: Compile four ROS workspaces and test vision and EKF nodes
         type: boolean
         default: false
 permissions:

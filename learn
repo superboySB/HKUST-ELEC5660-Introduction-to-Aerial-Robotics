@@ -17,7 +17,7 @@ usage() {
 ./learn replay                只复核仿真日志
 ./learn extract BAG_DIR       从四个原始 ROS bag 另存样本
 ./learn native [fusion|build|check]  完整镜像中的原生 ROS 测试，默认 fusion
-./learn all                   同一个完整容器内运行 check、四个工作区编译和双 EKF 回放
+./learn all                   同一容器内编译四个工作区、运行七个节点，用本轮输出验收十讲
 ./learn shell [course|full]   进入运行中的教学容器或一次性命令行环境
 ./learn build [course|full]   显式重建镜像
 ./learn logs                  查看教学容器日志
@@ -101,5 +101,5 @@ case "$cmd" in
         exec docker run "${args[@]}" --network none "$image" bash "$context/native.sh" "${1:-fusion}" ;;
     all)
         exec docker run "${args[@]}" --network none "$image" bash -ec \
-            'python learning/docker/run_course.py check && bash learning/docker/native.sh check' ;;
+            'bash learning/docker/native.sh check && ELEC_NATIVE_SAMPLE=/course/learning/runs/native/native-sample.npz python learning/docker/run_course.py check' ;;
 esac
